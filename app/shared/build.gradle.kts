@@ -33,11 +33,14 @@ kotlin {
 
     js {
         browser()
+        // Required by the Compose 1.12 `checkComposeUiTestConfigurationFor*` checks (CMP-4906).
+        binaries.executable()
     }
 
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
+        binaries.executable()
     }
 
     android {
