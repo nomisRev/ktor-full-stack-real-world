@@ -1,7 +1,7 @@
 [versions]
 componentsResources = "1.11.1"
 exposed = "1.5.0"
-foundation = "1.11.1"
+foundation = "1.12.0"
 hikaricp = "7.1.0"
 kotlin = "2.4.10"
 logback = "1.6.3"
@@ -10,10 +10,10 @@ materialIconsExtended = "1.7.3"
 navigationCompose = "2.10.0-alpha02"
 postgres = "42.7.13"
 prometheus = "1.17.1"
-flyway = "12.10.0"
+flyway = "13.4.0"
 runtime = "1.11.1"
 testcontainers = "2.0.5"
-bouncycastle = "1.85"
+bouncycastle = "1.85.2"
 agp = "9.2.1"
 android-compileSdk = "37"
 android-minSdk = "26"
@@ -21,11 +21,11 @@ android-targetSdk = "37"
 androidx-activityCompose = "1.13.0"
 androidx-lifecycle = "2.11.0"
 androidx-core-ktx = "1.15.0"
+androidx-datastore = "1.1.4"
 androidx-espresso-core = "3.6.1"
 androidx-test-junit = "1.2.1"
 androidx-material = "1.12.0"
-androidx-security-crypto = "1.1.0"
-compose-multiplatform = "1.11.1"
+compose-multiplatform = "1.12.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
 uiToolingPreview = "1.12.0"
@@ -56,7 +56,7 @@ navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-co
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 androidx-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
-androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "androidx-security-crypto" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "androidx-datastore" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
 
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }

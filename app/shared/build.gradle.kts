@@ -33,11 +33,14 @@ kotlin {
 
     js {
         browser()
+        // Required by the Compose 1.12 `checkComposeUiTestConfigurationFor*` checks (CMP-4906).
+        binaries.executable()
     }
 
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
+        binaries.executable()
     }
 
     android {
@@ -56,7 +59,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ui.tooling.preview)
-            implementation(libs.androidx.security.crypto)
+            implementation(libs.androidx.datastore.preferences)
             implementation(ktorLibs.client.android)
         }
         commonMain.dependencies {
