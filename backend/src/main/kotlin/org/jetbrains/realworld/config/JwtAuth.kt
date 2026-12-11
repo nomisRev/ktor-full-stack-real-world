@@ -3,10 +3,10 @@ package org.jetbrains.realworld.config
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.*
-import io.ktor.server.auth.*
-import io.ktor.server.auth.jwt.*
-import io.ktor.server.config.getAs
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.auth.SimpleAuthenticationScheme
+import io.ktor.server.auth.UnauthorizedHandler
+import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.response.respond
 import kotlinx.serialization.Serializable
 import org.jetbrains.realworld.error.GenericErrorModel
@@ -26,33 +26,39 @@ data class JwtConfig(
 
 data class UserJWT(val userId: Long, val user: User)
 
-fun Application.configureAuthentication(config: JwtConfig, users: UserService): Unit =
-    authentication {
-        jwt {
-            realm = config.realm
-            authSchemes("Token")
-            verifier(
-                JWT
-                    .require(Algorithm.HMAC256(config.secret))
-                    .withIssuer(config.issuer)
-                    .withAudience(config.audience)
-                    .build()
-            )
-            validate { credential ->
-                val now = Date()
-                val expired = credential.expiresAt?.before(now) == true
-                val userId = credential.getClaim("user_id", Long::class)
-                when {
-                    userId == null -> respond(HttpStatusCode.Unauthorized, GenericErrorModel("Invalid token"))
-                    expired -> respond(HttpStatusCode.Unauthorized, GenericErrorModel("Token has expired"))
-                    else -> when (val user = users.getUserOrNull(userId)) {
-                        null -> respond(HttpStatusCode.Unauthorized, GenericErrorModel("User doesn't exist"))
-                        else -> UserJWT(userId, user)
-                    }
+/** Typed authentication scheme of the API: routes inside `authenticateWith(auth)` read a [UserJWT] from `call.principal`. */
+typealias JwtAuth = SimpleAuthenticationScheme<UserJWT>
+
+fun jwtAuth(config: JwtConfig, users: UserService): JwtAuth =
+    jwt<UserJWT>("jwt") {
+        realm = config.realm
+        authSchemes("Token")
+        verifier(
+            JWT
+                .require(Algorithm.HMAC256(config.secret))
+                .withIssuer(config.issuer)
+                .withAudience(config.audience)
+                .build()
+        )
+        validate { credential ->
+            val expired = credential.expiresAt?.before(Date()) == true
+            val userId = credential.getClaim("user_id", Long::class)
+            when {
+                userId == null -> unauthorized("Invalid token")
+                expired -> unauthorized("Token has expired")
+                else -> when (val user = users.getUserOrNull(userId)) {
+                    null -> unauthorized("User doesn't exist")
+                    else -> UserJWT(userId, user)
                 }
             }
-            challenge { defaultScheme: String, realm: String ->
-                call.respond(HttpStatusCode.Unauthorized, GenericErrorModel("Token is missing, or invalid"))
-            }
+        }
+        onUnauthorized = UnauthorizedHandler {
+            call.respond(HttpStatusCode.Unauthorized, GenericErrorModel("Token is missing, or invalid"))
         }
     }
+
+/** Rejects the token with [message]; the call is answered here, so `onUnauthorized` is skipped. */
+private suspend fun ApplicationCall.unauthorized(message: String): UserJWT? {
+    respond(HttpStatusCode.Unauthorized, GenericErrorModel(message))
+    return null
+}
