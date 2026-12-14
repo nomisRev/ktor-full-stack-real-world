@@ -3,6 +3,7 @@ package org.jetbrains
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -11,7 +12,6 @@ import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import org.jetbrains.auth.AuthRepository
 import org.jetbrains.auth.AuthViewModel
 import org.jetbrains.auth.rememberSecureTokenStorage
 import org.jetbrains.detail.ArticleDetailViewModel
@@ -25,28 +25,32 @@ import org.jetbrains.profile.ProfileViewModel
 fun App() {
     MaterialTheme {
         val secureTokenStorage = rememberSecureTokenStorage()
-        val authRepository = remember(secureTokenStorage) { AuthRepository(secureTokenStorage) }
-
-        val client = HttpClient {
-            // TODO turn into BuildConfig
-            defaultRequest {
-                url("http://localhost:8080")
-                authRepository.currentToken?.let { header(HttpHeaders.Authorization, "Token $it") }
+        // Scoped to the ViewModelStoreOwner, so the client survives recomposition and is closed in onCleared.
+        val dependencies = viewModel {
+            AppDependencies(secureTokenStorage) { authRepository ->
+                HttpClient {
+                    // TODO turn into BuildConfig
+                    defaultRequest {
+                        url("http://localhost:8080")
+                        authRepository.currentToken?.let { header(HttpHeaders.Authorization, "Token $it") }
+                    }
+                    install(ContentNegotiation) {
+                        json(Json {
+                            ignoreUnknownKeys = true
+                            isLenient = true
+                        })
+                    }
+                    install(Resources)
+                }
             }
-            install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                })
-            }
-            install(Resources)
         }
+        val client = dependencies.client
 
-        val listViewModel = ArticleListViewModel(client)
-        val detailViewModel = ArticleDetailViewModel(client)
-        val authViewModel = AuthViewModel(client, authRepository)
-        val feedViewModel = FeedViewModel(client)
-        val profileViewModel = ProfileViewModel(client)
+        val listViewModel = viewModel { ArticleListViewModel(client) }
+        val detailViewModel = viewModel { ArticleDetailViewModel(client) }
+        val authViewModel = viewModel { AuthViewModel(client, dependencies.authRepository) }
+        val feedViewModel = viewModel { FeedViewModel(client) }
+        val profileViewModel = viewModel { ProfileViewModel(client) }
 
         LaunchedEffect(Unit) {
             authViewModel.refreshAuthState()
