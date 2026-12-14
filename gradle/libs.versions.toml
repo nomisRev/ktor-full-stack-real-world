@@ -33,6 +33,7 @@ kotlinx-datetime = "0.8.0"
 uiToolingPreview = "1.13.0"
 
 [libraries]
+java-keyring = { module = "com.github.javakeyring:java-keyring", version = "1.0.4" }
 components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
 foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "foundation" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
