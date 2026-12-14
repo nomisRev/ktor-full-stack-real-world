@@ -14,31 +14,31 @@ import org.jetbrains.realworld.user.UserLoginRequest
 import org.jetbrains.realworld.user.UserResponse
 import org.jetbrains.respondError
 import org.jetbrains.respondJson
-import org.jetbrains.testHttpClient
+import org.jetbrains.testGraph
 import org.jetbrains.testJson
 import org.jetbrains.testUser
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LoginViewModelTest : MainDispatcherTest() {
     private val storage = FakeSecureTokenStorage()
-    private val authRepository = AuthRepository(storage)
+    private lateinit var authRepository: AuthRepository
     private val requests = mutableListOf<HttpRequestData>()
-    private var successCalls = 0
 
     private fun viewModel(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-    ) = LoginViewModel(
-        client = testHttpClient(authRepository) { request ->
+    ): LoginViewModel {
+        val graph = testGraph(storage) { request ->
             requests += request
             handler(request)
-        },
-        authRepository = authRepository,
-        onLoginSuccess = { successCalls++ },
-    )
+        }
+        authRepository = graph.authRepository
+        return LoginViewModel(graph.client, graph.authRepository)
+    }
 
     private suspend fun LoginViewModel.awaitResult(): LoginUiState =
         uiState.first { it !is LoginUiState.Initial && it !is LoginUiState.Loading }
@@ -58,7 +58,7 @@ class LoginViewModelTest : MainDispatcherTest() {
 
         assertEquals(LoginUiState.Error("Email and password are required"), viewModel.uiState.value)
         assertTrue(requests.isEmpty())
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -80,7 +80,7 @@ class LoginViewModelTest : MainDispatcherTest() {
         assertEquals(LoginUiState.Success("jake"), viewModel.awaitResult())
         assertEquals("login-token", storage.storedToken)
         assertEquals("login-token", authRepository.currentToken)
-        assertEquals(1, successCalls)
+        assertTrue(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -109,7 +109,7 @@ class LoginViewModelTest : MainDispatcherTest() {
         assertEquals(LoginUiState.Error("email or password is invalid"), viewModel.awaitResult())
         assertNull(storage.storedToken)
         assertNull(authRepository.currentToken)
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -134,7 +134,7 @@ class LoginViewModelTest : MainDispatcherTest() {
 
         assertIs<LoginUiState.Error>(viewModel.awaitResult())
         assertNull(storage.storedToken)
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -145,6 +145,6 @@ class LoginViewModelTest : MainDispatcherTest() {
 
         assertIs<LoginUiState.Error>(viewModel.awaitResult())
         assertNull(storage.storedToken)
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 }

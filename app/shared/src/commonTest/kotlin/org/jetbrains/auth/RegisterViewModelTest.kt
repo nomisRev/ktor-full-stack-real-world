@@ -14,31 +14,31 @@ import org.jetbrains.realworld.user.NewUserRequest
 import org.jetbrains.realworld.user.UserResponse
 import org.jetbrains.respondError
 import org.jetbrains.respondJson
-import org.jetbrains.testHttpClient
+import org.jetbrains.testGraph
 import org.jetbrains.testJson
 import org.jetbrains.testUser
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RegisterViewModelTest : MainDispatcherTest() {
     private val storage = FakeSecureTokenStorage()
-    private val authRepository = AuthRepository(storage)
+    private lateinit var authRepository: AuthRepository
     private val requests = mutableListOf<HttpRequestData>()
-    private var successCalls = 0
 
     private fun viewModel(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-    ) = RegisterViewModel(
-        client = testHttpClient(authRepository) { request ->
+    ): RegisterViewModel {
+        val graph = testGraph(storage) { request ->
             requests += request
             handler(request)
-        },
-        authRepository = authRepository,
-        onRegistrationSuccess = { successCalls++ },
-    )
+        }
+        authRepository = graph.authRepository
+        return RegisterViewModel(graph.client, graph.authRepository)
+    }
 
     private suspend fun RegisterViewModel.awaitResult(): RegisterUiState =
         uiState.first { it !is RegisterUiState.Initial && it !is RegisterUiState.Loading }
@@ -63,7 +63,7 @@ class RegisterViewModelTest : MainDispatcherTest() {
             assertEquals(RegisterUiState.Error("All fields are required"), viewModel.uiState.value)
         }
         assertTrue(requests.isEmpty())
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -75,7 +75,7 @@ class RegisterViewModelTest : MainDispatcherTest() {
         assertEquals(RegisterUiState.Success("jake"), viewModel.awaitResult())
         assertEquals("register-token", storage.storedToken)
         assertEquals("register-token", authRepository.currentToken)
-        assertEquals(1, successCalls)
+        assertTrue(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -104,7 +104,7 @@ class RegisterViewModelTest : MainDispatcherTest() {
 
         assertEquals(RegisterUiState.Error("username has already been taken"), viewModel.awaitResult())
         assertNull(storage.storedToken)
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 
     @Test
@@ -115,6 +115,6 @@ class RegisterViewModelTest : MainDispatcherTest() {
 
         assertIs<RegisterUiState.Error>(viewModel.awaitResult())
         assertNull(storage.storedToken)
-        assertEquals(0, successCalls)
+        assertFalse(authRepository.isAuthenticated.value)
     }
 }

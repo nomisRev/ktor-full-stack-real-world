@@ -4,26 +4,22 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.plugins.resources.Resources
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
-import io.ktor.client.request.header
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
-import org.jetbrains.auth.AuthRepository
+import org.jetbrains.auth.FakeSecureTokenStorage
+import org.jetbrains.auth.SecureTokenStorage
 import org.jetbrains.realworld.error.GenericErrorModel
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -34,23 +30,18 @@ val testJson = Json {
 }
 
 /**
- * Builds an [HttpClient] backed by a [MockEngine], configured like the client in `App()`:
- * same base URL, `Authorization: Token …` header taken from [authRepository], JSON and Resources.
- *
- * TODO: once the client construction is extracted from `App()` (#54 / #56), build it through
- *  that factory instead of mirroring the configuration here.
+ * Builds the real [AppGraph] on top of a [MockEngine], so tests run against the client configuration the app
+ * uses: base URL, `Authorization: Token …` header taken from its auth repository, JSON and Resources.
  */
-fun testHttpClient(
-    authRepository: AuthRepository? = null,
+fun testGraph(
+    tokenStorage: SecureTokenStorage = FakeSecureTokenStorage(),
     handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-): HttpClient = HttpClient(MockEngine(handler)) {
-    defaultRequest {
-        url("http://localhost:8080")
-        authRepository?.currentToken?.let { header(HttpHeaders.Authorization, "Token $it") }
-    }
-    install(ContentNegotiation) { json(testJson) }
-    install(Resources)
-}
+): AppGraph = AppGraph(tokenStorage, engine = MockEngine(handler))
+
+/** The [HttpClient] of a [testGraph], for tests that do not care about the session. */
+fun testHttpClient(
+    handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+): HttpClient = testGraph(handler = handler).client
 
 inline fun <reified T> MockRequestHandleScope.respondJson(
     body: T,

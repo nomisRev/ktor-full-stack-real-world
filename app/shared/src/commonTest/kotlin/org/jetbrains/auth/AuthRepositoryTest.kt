@@ -1,9 +1,12 @@
 package org.jetbrains.auth
 
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AuthRepositoryTest {
     @Test
@@ -12,25 +15,28 @@ class AuthRepositoryTest {
 
         assertNull(repository.currentToken)
         assertNull(repository.token.value)
+        assertFalse(repository.isAuthenticated.value)
     }
 
     @Test
-    fun loadPersistedTokenReadsFromStorage() = runTest {
+    fun restoreSessionReadsTokenFromStorageAndSignsIn() = runTest {
         val repository = AuthRepository(FakeSecureTokenStorage(storedToken = "persisted"))
 
-        repository.loadPersistedToken()
+        repository.restoreSession { HttpStatusCode.OK }
 
         assertEquals("persisted", repository.currentToken)
         assertEquals("persisted", repository.token.value)
+        assertTrue(repository.isAuthenticated.value)
     }
 
     @Test
-    fun loadPersistedTokenWithEmptyStorageKeepsNoToken() = runTest {
+    fun restoreSessionWithEmptyStorageStaysSignedOut() = runTest {
         val repository = AuthRepository(FakeSecureTokenStorage())
 
-        repository.loadPersistedToken()
+        repository.restoreSession { error("No token to check") }
 
         assertNull(repository.currentToken)
+        assertFalse(repository.isAuthenticated.value)
     }
 
     @Test
@@ -44,6 +50,7 @@ class AuthRepositoryTest {
         assertEquals(1, storage.saveCount)
         assertEquals("new-token", repository.currentToken)
         assertEquals("new-token", repository.token.value)
+        assertTrue(repository.isAuthenticated.value)
     }
 
     @Test
@@ -58,6 +65,7 @@ class AuthRepositoryTest {
         assertEquals(1, storage.clearCount)
         assertNull(repository.currentToken)
         assertNull(repository.token.value)
+        assertFalse(repository.isAuthenticated.value)
     }
 
     @Test
@@ -66,7 +74,7 @@ class AuthRepositoryTest {
         AuthRepository(storage).saveToken("new-token")
 
         val restarted = AuthRepository(storage)
-        restarted.loadPersistedToken()
+        restarted.restoreSession { HttpStatusCode.OK }
 
         assertEquals("new-token", restarted.currentToken)
     }
