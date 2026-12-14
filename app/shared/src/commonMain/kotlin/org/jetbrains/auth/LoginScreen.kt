@@ -25,7 +25,8 @@ fun LoginContent(
                 .padding(padding)
         ) {
             when (uiState) {
-                is LoginUiState.Loading ->
+                // Success is shown briefly while the nav host navigates to the article list.
+                is LoginUiState.Loading, is LoginUiState.Success ->
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
                 is LoginUiState.Error ->
@@ -33,10 +34,6 @@ fun LoginContent(
 
                 is LoginUiState.Initial ->
                     LoginForm(error = null, onLogin = onLogin, onNavigateToRegister = onNavigateToRegister)
-
-                is LoginUiState.Success -> {
-                    // Navigate to home screen is handled by the ViewModel
-                }
             }
         }
     }
