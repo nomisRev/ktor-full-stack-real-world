@@ -15,6 +15,7 @@ runtime = "1.11.1"
 testcontainers = "2.0.5"
 bouncycastle = "1.85.2"
 agp = "9.2.1"
+buildconfig = "6.1.2"
 android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
@@ -81,3 +82,4 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 android-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+buildconfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildconfig" }
