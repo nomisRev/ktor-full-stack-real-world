@@ -9,7 +9,6 @@ import io.ktor.client.plugins.resources.Resources
 import io.ktor.client.plugins.resources.get
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
-import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import org.jetbrains.auth.AuthRepository
@@ -47,9 +46,9 @@ class AppGraph(
         if (engine == null) HttpClient(config) else HttpClient(engine, config)
     }
 
-    /** Loads the persisted token and asks the backend whether it is still valid. */
+    /** Loads the persisted token and asks the backend whether it is still valid. Never throws on failure. */
     suspend fun restoreSession() {
-        authRepository.restoreSession { client.get(UserResource()).status.isSuccess() }
+        authRepository.restoreSession { client.get(UserResource()).status }
     }
 
     override fun close() {

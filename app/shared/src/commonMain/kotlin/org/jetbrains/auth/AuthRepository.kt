@@ -1,5 +1,8 @@
 package org.jetbrains.auth
 
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,12 +19,29 @@ class AuthRepository(private val secureTokenStorage: SecureTokenStorage) {
     val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
 
     /**
-     * Restores the persisted session at start-up: loads the stored token, then signs the user in when
-     * [isTokenValid], which is called with the token already in place, says the backend accepts it.
+     * Restores the persisted session at start-up. [checkToken] asks the backend about the stored token,
+     * which is already in place when it is called.
+     *
+     * Never throws, except for cancellation: without a stored token [checkToken] is not called, a 401 clears
+     * the stored token, and any other failure (e.g. an unreachable backend) leaves the user signed out
+     * while keeping the token for the next start.
      */
-    suspend fun restoreSession(isTokenValid: suspend () -> Boolean) {
-        _token.value = secureTokenStorage.readToken()
-        _isAuthenticated.value = isTokenValid()
+    suspend fun restoreSession(checkToken: suspend () -> HttpStatusCode) {
+        val authenticated = try {
+            _token.value = secureTokenStorage.readToken()
+            if (_token.value == null) {
+                false
+            } else {
+                val status = checkToken()
+                if (status == HttpStatusCode.Unauthorized) clearToken()
+                status.isSuccess()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        _isAuthenticated.value = authenticated
     }
 
     /** Persists the [token] the backend issued on login or registration, and signs the user in. */
