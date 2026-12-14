@@ -22,15 +22,9 @@ import org.jetbrains.realworld.user.UsersResource
 class LoginViewModel(
     private val client: HttpClient,
     private val authRepository: AuthRepository,
-    private val onLoginSuccess: () -> Unit
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Initial)
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
-
-    /** Returns the screen to the empty form, e.g. when the login screen is opened again. */
-    fun reset() {
-        _uiState.value = LoginUiState.Initial
-    }
 
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
@@ -52,7 +46,6 @@ class LoginViewModel(
                     val token = requireNotNull(userResponse.user.token)
                     authRepository.saveToken(token)
                     _uiState.value = LoginUiState.Success(userResponse.user.username)
-                    onLoginSuccess()
                 } else {
                     val errorResponse = response.body<GenericErrorModel>()
                     _uiState.value = LoginUiState.Error(errorResponse.message())

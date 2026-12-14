@@ -22,15 +22,9 @@ import org.jetbrains.realworld.user.UsersResource
 class RegisterViewModel(
     private val client: HttpClient,
     private val authRepository: AuthRepository,
-    private val onRegistrationSuccess: () -> Unit
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<RegisterUiState>(RegisterUiState.Initial)
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
-
-    /** Returns the screen to the empty form, e.g. when the register screen is opened again. */
-    fun reset() {
-        _uiState.value = RegisterUiState.Initial
-    }
 
     fun register(username: String, email: String, password: String) {
         // TODO properly report on a per-field basis such that they can properly be highlighted
@@ -53,7 +47,6 @@ class RegisterViewModel(
                     val token = requireNotNull(userResponse.user.token)
                     authRepository.saveToken(token)
                     _uiState.value = RegisterUiState.Success(userResponse.user.username)
-                    onRegistrationSuccess()
                 } else {
                     val errorResponse = response.body<GenericErrorModel>()
                     _uiState.value = RegisterUiState.Error(errorResponse.message())

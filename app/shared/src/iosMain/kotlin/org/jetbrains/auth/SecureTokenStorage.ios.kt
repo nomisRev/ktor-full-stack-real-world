@@ -1,7 +1,5 @@
 package org.jetbrains.auth
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
@@ -35,11 +33,9 @@ import platform.Security.kSecValueData
 private const val KEYCHAIN_SERVICE = "org.jetbrains.realworld.auth"
 private const val TOKEN_ACCOUNT = "auth-token"
 
-@Composable
-actual fun rememberSecureTokenStorage(): SecureTokenStorage = remember { IosKeychainSecureTokenStorage() }
-
+/** Stores the token in the iOS Keychain. */
 @OptIn(ExperimentalForeignApi::class)
-private class IosKeychainSecureTokenStorage : SecureTokenStorage {
+class KeychainSecureTokenStorage : SecureTokenStorage {
     override suspend fun readToken(): String? = memScoped {
         val query = mapOf(
             kSecClass to kSecClassGenericPassword,
