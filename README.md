@@ -48,10 +48,13 @@ To point a build at another backend, for example a physical device or a deployed
 - Gradle property: `./gradlew :app:desktopApp:run -Prealworld.apiBaseUrl=https://api.example.com`
 - or environment variable while building: `REALWORLD_API_BASE_URL=https://api.example.com ./gradlew ...`
 
-Some platforms also accept a runtime override, which wins over the build-time value:
+The value is baked into the build and is the same on every platform. It is the scheme, host and port only: the API paths are absolute, so a path in the URL is ignored.
 
-- Desktop (JVM): system property `-Drealworld.apiBaseUrl=...` or environment variable `REALWORLD_API_BASE_URL`
-- iOS: environment variable `REALWORLD_API_BASE_URL`, for example in the Xcode scheme
+Xcode runs Gradle without extra arguments, so for an iOS build set the property in `~/.gradle/gradle.properties`:
+
+```properties
+realworld.apiBaseUrl=https://api.example.com
+```
 
 ## Development Guidelines
 

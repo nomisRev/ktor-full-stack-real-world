@@ -101,16 +101,20 @@ dependencies {
     androidRuntimeClasspath(libs.ui.tooling)
 }
 
-// Build-time override of the API base URL (issue #56): `-Prealworld.apiBaseUrl=https://api.example.com`
-// or the `REALWORLD_API_BASE_URL` environment variable. `null` means "use the platform default".
+// The API base URL: a default per platform for local development, replaced on every platform by
+// `-Prealworld.apiBaseUrl=https://api.example.com` or the `REALWORLD_API_BASE_URL` environment variable.
 buildConfig {
     packageName("org.jetbrains.config")
     useKotlinOutput()
 
-    val apiBaseUrl = providers.gradleProperty("realworld.apiBaseUrl")
+    val override = providers.gradleProperty("realworld.apiBaseUrl")
         .orElse(providers.environmentVariable("REALWORLD_API_BASE_URL"))
         .map(String::trim)
         .orNull
         ?.takeIf(String::isNotEmpty)
-    buildConfigField<String?>("API_BASE_URL", apiBaseUrl)
+    buildConfigField("API_BASE_URL", expect(override ?: "http://localhost:8080"))
+    sourceSets.named("androidMain") {
+        // The host machine as seen from the Android emulator.
+        buildConfigField("API_BASE_URL", override ?: "http://10.0.2.2:8080")
+    }
 }
