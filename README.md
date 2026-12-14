@@ -40,6 +40,22 @@ A Kotlin Multiplatform UI application split into platform app modules and a shar
 - [KotlinX Serialization](https://github.com/Kotlin/kotlinx.serialization) - JSON serialization
 - [KotlinX DateTime](https://github.com/Kotlin/kotlinx-datetime) - Date and time handling
 
+## Configuring the API base URL
+
+The client apps talk to `http://localhost:8080` by default, except Android, which uses `http://10.0.2.2:8080` (the host machine as seen from the emulator).
+To point a build at another backend, for example a physical device or a deployed server, set the base URL at build time:
+
+- Gradle property: `./gradlew :app:desktopApp:run -Prealworld.apiBaseUrl=https://api.example.com`
+- or environment variable while building: `REALWORLD_API_BASE_URL=https://api.example.com ./gradlew ...`
+
+The value is baked into the build and is the same on every platform. It is the scheme, host and port only: the API paths are absolute, so a path in the URL is ignored.
+
+Xcode runs Gradle without extra arguments, so for an iOS build set the property in `~/.gradle/gradle.properties`:
+
+```properties
+realworld.apiBaseUrl=https://api.example.com
+```
+
 ## Development Guidelines
 
 For detailed development guidelines, please refer to the [Guidelines](docs/guidelines.MD) document. These guidelines cover:

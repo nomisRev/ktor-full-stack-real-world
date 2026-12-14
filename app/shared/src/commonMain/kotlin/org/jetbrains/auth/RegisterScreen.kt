@@ -25,7 +25,8 @@ fun RegisterContent(
                 .padding(padding)
         ) {
             when (uiState) {
-                is RegisterUiState.Loading ->
+                // Success is shown briefly while the nav host navigates to the article list.
+                is RegisterUiState.Loading, is RegisterUiState.Success ->
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
                 is RegisterUiState.Error ->
@@ -41,10 +42,6 @@ fun RegisterContent(
                         onRegister = onRegister,
                         onNavigateToLogin = onNavigateToLogin
                     )
-
-                is RegisterUiState.Success -> {
-                    // Navigate to home screen is handled by the ViewModel
-                }
             }
         }
     }

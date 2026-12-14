@@ -1,20 +1,21 @@
 [versions]
 componentsResources = "1.11.1"
-exposed = "1.5.0"
-foundation = "1.12.0"
+exposed = "1.6.1"
+foundation = "1.13.0"
 hikaricp = "7.1.0"
-kotlin = "2.4.10"
-logback = "1.6.3"
-material = "1.11.1"
+kotlin = "2.5.0"
+logback = "1.6.8"
+material = "1.13.0"
 materialIconsExtended = "1.7.3"
 navigationCompose = "2.10.0-alpha02"
 postgres = "42.7.13"
 prometheus = "1.17.1"
-flyway = "13.4.0"
+flyway = "13.14.0"
 runtime = "1.11.1"
 testcontainers = "2.0.5"
 bouncycastle = "1.85.2"
-agp = "9.2.1"
+agp = "9.5.3"
+buildconfig = "6.1.2"
 android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
@@ -28,7 +29,7 @@ androidx-material = "1.12.0"
 compose-multiplatform = "1.12.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
-uiToolingPreview = "1.12.0"
+uiToolingPreview = "1.13.0"
 
 [libraries]
 components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
@@ -83,3 +84,4 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 android-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+buildconfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildconfig" }

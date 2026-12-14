@@ -29,8 +29,10 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.AppGraph
 import org.jetbrains.auth.LoginContent
+import org.jetbrains.auth.LoginUiState
 import org.jetbrains.auth.LoginViewModel
 import org.jetbrains.auth.RegisterContent
+import org.jetbrains.auth.RegisterUiState
 import org.jetbrains.auth.RegisterViewModel
 import org.jetbrains.detail.ArticleDetailContent
 import org.jetbrains.detail.ArticleDetailViewModel
@@ -51,6 +53,16 @@ fun RealWorldNavHost(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     val isAuthenticated by authRepository.isAuthenticated.collectAsState()
     var selectedTab by remember { mutableStateOf(0) }
+
+    // After login or registration, go to the article list and drop the auth screens from the back stack.
+    val navigateHomeAfterAuth = {
+        selectedTab = 0
+        navController.navigate(ArticleListContent) {
+            popUpTo(ArticleListContent) {
+                inclusive = true
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -108,6 +120,9 @@ fun RealWorldNavHost(graph: AppGraph) {
             composable<LoginContent> {
                 val loginViewModel = viewModel { LoginViewModel(client, authRepository) }
                 val uiState by loginViewModel.uiState.collectAsState()
+                LaunchedEffect(uiState) {
+                    if (uiState is LoginUiState.Success) navigateHomeAfterAuth()
+                }
                 LoginContent(
                     uiState = uiState,
                     onLogin = loginViewModel::login,
@@ -120,6 +135,9 @@ fun RealWorldNavHost(graph: AppGraph) {
             composable<RegisterContent> {
                 val registerViewModel = viewModel { RegisterViewModel(client, authRepository) }
                 val uiState by registerViewModel.uiState.collectAsState()
+                LaunchedEffect(uiState) {
+                    if (uiState is RegisterUiState.Success) navigateHomeAfterAuth()
+                }
                 RegisterContent(
                     uiState = uiState,
                     onRegister = registerViewModel::register,
