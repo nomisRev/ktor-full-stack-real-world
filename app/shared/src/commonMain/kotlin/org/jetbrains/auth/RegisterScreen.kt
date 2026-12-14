@@ -15,9 +15,7 @@ fun RegisterContent(
     onNavigateToLogin: () -> Unit
 ) {
     Scaffold(topBar = {
-        TopAppBar {
-            Text("Create Account")
-        }
+        TopAppBar(title = { Text("Create Account") }, windowInsets = AppBarDefaults.topAppBarWindowInsets)
     }) { padding ->
         Box(
             modifier = Modifier

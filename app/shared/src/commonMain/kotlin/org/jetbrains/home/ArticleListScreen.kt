@@ -24,6 +24,7 @@ fun ArticleListContent(
         topBar = {
             TopAppBar(
                 title = { Text("Articles") },
+                windowInsets = AppBarDefaults.topAppBarWindowInsets,
                 actions = {
                     if (!isAuthenticated) {
                         TextButton(onClick = onLoginClick) {

@@ -18,6 +18,7 @@ fun ArticleDetailContent(
         topBar = {
             TopAppBar(
                 title = { Text("Article") },
+                windowInsets = AppBarDefaults.topAppBarWindowInsets,
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         // TODO Back icon should go here

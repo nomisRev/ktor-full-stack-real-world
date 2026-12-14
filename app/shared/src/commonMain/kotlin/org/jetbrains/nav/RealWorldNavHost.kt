@@ -2,6 +2,7 @@ package org.jetbrains.nav
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.BottomNavigation
+import androidx.compose.material.BottomNavigationDefaults
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.Icon
 import androidx.compose.material.Scaffold
@@ -67,7 +68,7 @@ fun RealWorldNavHost(graph: AppGraph) {
     Scaffold(
         bottomBar = {
             if (isAuthenticated) {
-                BottomNavigation {
+                BottomNavigation(windowInsets = BottomNavigationDefaults.windowInsets) {
                     BottomNavigationItem(
                         icon = { Icon(Icons.Default.Home, contentDescription = "Articles") },
                         label = { Text("Articles") },
