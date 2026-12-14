@@ -15,8 +15,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val graph = (application as RealWorldApplication).graph
-        setContent {
-            App(graph)
+        withLocalNetworkAccess {
+            setContent {
+                App(graph)
+            }
         }
     }
 }

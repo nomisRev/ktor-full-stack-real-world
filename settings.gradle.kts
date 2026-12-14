@@ -33,6 +33,6 @@ dependencyResolutionManagement {
 
 include("backend")
 include("conduit-api")
-//include(":app:androidApp")
+include(":app:androidApp")
 include(":app:desktopApp")
 include(":app:shared")

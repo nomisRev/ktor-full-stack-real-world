@@ -50,6 +50,9 @@ To point a build at another backend, for example a physical device or a deployed
 
 The value is baked into the build and is the same on every platform. It is the scheme, host and port only: the API paths are absolute, so a path in the URL is ignored.
 
+Android debug builds allow plain HTTP only to `10.0.2.2` and `localhost` (`app/androidApp/src/debug/res/xml/network_security_config.xml`); add your host there to reach a backend on your network over HTTP.
+On Android 17 the debug app also asks for nearby-devices access at first launch: the system blocks local network addresses, including the emulator's `10.0.2.2`, until you allow it. Release builds have neither exception.
+
 Xcode runs Gradle without extra arguments, so for an iOS build set the property in `~/.gradle/gradle.properties`:
 
 ```properties
