@@ -42,3 +42,42 @@ jobs:
         with:
           name: error-report
           path: build-reports.zip
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6.4.1
+
+      - name: Run the iOS simulator tests
+        run: ./gradlew :app:shared:iosSimulatorArm64Test --full-stacktrace
+
+      - name: Build the iOS app
+        run: >
+          xcodebuild
+          -project app/iosApp/iosApp.xcodeproj
+          -scheme iosApp
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
+          CODE_SIGNING_ALLOWED=NO
+          build
+
+      - name: Bundle the build report
+        if: failure()
+        run: find . -type d -name 'reports' | zip -@ -r build-reports.zip
+
+      - name: Upload the build report
+        if: failure()
+        uses: actions/upload-artifact@master
+        with:
+          name: ios-error-report
+          path: build-reports.zip
