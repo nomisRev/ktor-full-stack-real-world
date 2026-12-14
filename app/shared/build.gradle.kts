@@ -2,6 +2,7 @@
 
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
 plugins {
     id(libs.plugins.kotlin.multiplatform.get().pluginId)
@@ -21,6 +22,11 @@ kotlin {
             baseName = "Shared"
             isStatic = true
         }
+        // The Keychain refuses a process without an application identifier, which a test binary lacks.
+        iosTarget.binaries.getTest("DEBUG").linkerOpts(
+            "-sectcreate", "__TEXT", "__entitlements",
+            layout.projectDirectory.file("src/iosTest/keychain-test.entitlements").asFile.absolutePath,
+        )
     }
 
     jvm()
@@ -118,5 +124,15 @@ buildConfig {
     sourceSets.named("androidMain") {
         // The host machine as seen from the Android emulator.
         buildConfigField("API_BASE_URL", override ?: "http://10.0.2.2:8080")
+    }
+}
+
+// The Keychain is not available to a standalone test process, so run the iOS tests on a booted simulator.
+tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+    standalone.set(false)
+    doFirst {
+        // Boots the device if needed, and waits until it is ready.
+        val exitCode = ProcessBuilder("xcrun", "simctl", "bootstatus", device.get(), "-b").inheritIO().start().waitFor()
+        check(exitCode == 0) { "Unable to boot the iOS simulator '${device.get()}'" }
     }
 }
