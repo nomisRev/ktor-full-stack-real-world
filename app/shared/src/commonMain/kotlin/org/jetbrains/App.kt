@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import org.jetbrains.auth.AuthRepository
 import org.jetbrains.auth.AuthViewModel
 import org.jetbrains.auth.rememberSecureTokenStorage
+import org.jetbrains.config.ApiConfig
 import org.jetbrains.detail.ArticleDetailViewModel
 import org.jetbrains.feed.FeedViewModel
 import org.jetbrains.home.ArticleListViewModel
@@ -28,9 +29,8 @@ fun App() {
         val authRepository = remember(secureTokenStorage) { AuthRepository(secureTokenStorage) }
 
         val client = HttpClient {
-            // TODO turn into BuildConfig
             defaultRequest {
-                url("http://localhost:8080")
+                url(ApiConfig.baseUrl)
                 authRepository.currentToken?.let { header(HttpHeaders.Authorization, "Token $it") }
             }
             install(ContentNegotiation) {
