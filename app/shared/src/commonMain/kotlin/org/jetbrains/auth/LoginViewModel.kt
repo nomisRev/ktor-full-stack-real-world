@@ -27,6 +27,11 @@ class LoginViewModel(
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Initial)
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    /** Returns the screen to the empty form, e.g. when the login screen is opened again. */
+    fun reset() {
+        _uiState.value = LoginUiState.Initial
+    }
+
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
             _uiState.value = LoginUiState.Error("Email and password are required")

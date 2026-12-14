@@ -26,7 +26,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.jetbrains.auth.AuthViewModel
 import org.jetbrains.auth.LoginContent
+import org.jetbrains.auth.LoginUiState
 import org.jetbrains.auth.RegisterContent
+import org.jetbrains.auth.RegisterUiState
 import org.jetbrains.detail.ArticleDetailContent
 import org.jetbrains.detail.ArticleDetailViewModel
 import org.jetbrains.feed.FeedContent
@@ -48,6 +50,16 @@ fun RealWorldNavHost(
     val navController = rememberNavController()
     val isAuthenticated by authViewModel.isAuthenticated.collectAsState()
     var selectedTab by remember { mutableStateOf(0) }
+
+    // After login or registration, go to the article list and drop the auth screens from the back stack.
+    val navigateHomeAfterAuth = {
+        selectedTab = 0
+        navController.navigate(ArticleListContent) {
+            popUpTo(ArticleListContent) {
+                inclusive = true
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -103,10 +115,14 @@ fun RealWorldNavHost(
         ) {
             composable<LoginContent> {
                 val uiState by authViewModel.loginViewModel.uiState.collectAsState()
+                LaunchedEffect(uiState) {
+                    if (uiState is LoginUiState.Success) navigateHomeAfterAuth()
+                }
                 LoginContent(
                     uiState = uiState,
                     onLogin = authViewModel.loginViewModel::login,
                     onNavigateToRegister = {
+                        authViewModel.registerViewModel.reset()
                         navController.navigate(RegisterContent)
                     }
                 )
@@ -114,6 +130,9 @@ fun RealWorldNavHost(
 
             composable<RegisterContent> {
                 val uiState by authViewModel.registerViewModel.uiState.collectAsState()
+                LaunchedEffect(uiState) {
+                    if (uiState is RegisterUiState.Success) navigateHomeAfterAuth()
+                }
                 RegisterContent(
                     uiState = uiState,
                     onRegister = authViewModel.registerViewModel::register,
@@ -138,6 +157,7 @@ fun RealWorldNavHost(
                     },
                     isAuthenticated = isAuthenticated,
                     onLoginClick = {
+                        authViewModel.loginViewModel.reset()
                         navController.navigate(LoginContent)
                     }
                 )

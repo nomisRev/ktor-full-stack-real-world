@@ -27,6 +27,11 @@ class RegisterViewModel(
     private val _uiState = MutableStateFlow<RegisterUiState>(RegisterUiState.Initial)
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
+    /** Returns the screen to the empty form, e.g. when the register screen is opened again. */
+    fun reset() {
+        _uiState.value = RegisterUiState.Initial
+    }
+
     fun register(username: String, email: String, password: String) {
         // TODO properly report on a per-field basis such that they can properly be highlighted
         if (username.isBlank() || email.isBlank() || password.isBlank()) {
