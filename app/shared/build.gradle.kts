@@ -11,6 +11,7 @@ plugins {
     id(libs.plugins.android.multiplatform.library.get().pluginId)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.buildconfig)
 }
 
 kotlin {
@@ -98,4 +99,22 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.ui.tooling)
+}
+
+// The API base URL: a default per platform for local development, replaced on every platform by
+// `-Prealworld.apiBaseUrl=https://api.example.com` or the `REALWORLD_API_BASE_URL` environment variable.
+buildConfig {
+    packageName("org.jetbrains.config")
+    useKotlinOutput()
+
+    val override = providers.gradleProperty("realworld.apiBaseUrl")
+        .orElse(providers.environmentVariable("REALWORLD_API_BASE_URL"))
+        .map(String::trim)
+        .orNull
+        ?.takeIf(String::isNotEmpty)
+    buildConfigField("API_BASE_URL", expect(override ?: "http://localhost:8080"))
+    sourceSets.named("androidMain") {
+        // The host machine as seen from the Android emulator.
+        buildConfigField("API_BASE_URL", override ?: "http://10.0.2.2:8080")
+    }
 }
