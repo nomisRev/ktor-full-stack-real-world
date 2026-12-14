@@ -28,7 +28,7 @@ androidx-material = "1.12.0"
 compose-multiplatform = "1.12.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
-uiToolingPreview = "1.12.0"
+uiToolingPreview = "1.13.0"
 
 [libraries]
 components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
