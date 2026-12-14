@@ -21,6 +21,7 @@ fun FeedContent(
         topBar = {
             TopAppBar(
                 title = { Text("Your Feed") },
+                windowInsets = AppBarDefaults.topAppBarWindowInsets,
                 actions = {
                     IconButton(onClick = onRefresh) {
                         // TODO Refresh icon should go here

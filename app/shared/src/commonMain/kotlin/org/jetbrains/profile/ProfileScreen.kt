@@ -21,6 +21,7 @@ fun ProfileContent(
         topBar = {
             TopAppBar(
                 title = { Text("Profile") },
+                windowInsets = AppBarDefaults.topAppBarWindowInsets,
                 actions = {
                     TextButton(onClick = onLogout) {
                         Text("Logout", color = MaterialTheme.colors.onPrimary)
