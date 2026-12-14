@@ -13,7 +13,7 @@ interface SecureTokenStorage {
 /**
  * Keeps the token in memory only, so it is gone when the app restarts.
  *
- * Used on the web, where a token must not be written to browser storage that scripts can read.
+ * For previews and tests, and for a platform without a secure store.
  */
 class InMemoryTokenStorage(private var token: String? = null) : SecureTokenStorage {
     override suspend fun readToken(): String? = token

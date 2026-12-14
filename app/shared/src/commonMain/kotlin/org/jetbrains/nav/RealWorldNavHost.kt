@@ -27,6 +27,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.AppGraph
 import org.jetbrains.auth.LoginContent
@@ -212,7 +213,14 @@ fun RealWorldNavHost(graph: AppGraph) {
                     onLogout = {
                         // Not the scope of the profile view model: leaving this destination would cancel it.
                         scope.launch {
-                            authRepository.clearToken()
+                            try {
+                                graph.signOut()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // The session could not be ended, so the user is still signed in. Stay here.
+                                return@launch
+                            }
                             selectedTab = 0
                             navController.navigate(ArticleListContent) {
                                 popUpTo(ArticleListContent) {
