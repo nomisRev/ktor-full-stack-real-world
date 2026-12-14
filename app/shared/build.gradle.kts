@@ -86,7 +86,7 @@ kotlin {
             implementation(ktorLibs.serialization.kotlinx.json)
         }
         commonTest.dependencies {
-            implementation(kotlin("test"))
+            implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(ktorLibs.client.mock)
         }
