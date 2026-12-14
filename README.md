@@ -174,6 +174,17 @@ To run the Compose apps on different platforms:
 | `./gradlew :app:desktopApp:run`       | Run on desktop                                               |
 | `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun` | Run in browser (WebAssembly)                 |
 
+The web app is served on `http://localhost:8081` and calls the backend on port 8080.
+
+#### Signing in on the web
+
+In a browser the app holds no token. It sends the `X-Session-Cookie` header on every request, and the backend then keeps the session in an `HttpOnly`, `SameSite=Strict` cookie that scripts cannot read, instead of returning the token in the response body. Signing out calls `POST /api/users/logout`, which expires the cookie.
+
+- The backend ignores the cookie on requests without that header. Another site cannot add a custom header without passing the CORS check, so it cannot use the cookie in a forged request.
+- `web.allowedOrigins` in `backend/src/main/resources/application.yaml` lists the origins that may call the API from a browser. Add the origin of a deployed web app there.
+- `web.secureCookie` is `false` for local development over plain HTTP. Set it to `true` wherever the API is served over HTTPS.
+- The cookie is `SameSite=Strict`, so the web app and the API must be on the same site (for example `app.example.com` and `api.example.com`).
+
 ### Running the iOS App
 
 Open the `app/iosApp/iosApp.xcodeproj` file in Xcode and run the application from there.
