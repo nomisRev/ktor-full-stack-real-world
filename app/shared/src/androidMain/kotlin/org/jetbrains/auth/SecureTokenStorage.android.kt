@@ -3,9 +3,6 @@ package org.jetbrains.auth
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -33,14 +30,9 @@ private const val GCM_IV_SIZE_BYTES = 12
 private val Context.secureTokenDataStore by preferencesDataStore(name = SECURE_PREFS_NAME)
 private val authTokenPreferenceKey = stringPreferencesKey(TOKEN_KEY)
 
-@Composable
-actual fun rememberSecureTokenStorage(): SecureTokenStorage {
-    val context = LocalContext.current.applicationContext
-    return remember(context) { AndroidSecureTokenStorage(context) }
-}
-
-private class AndroidSecureTokenStorage(context: Context) : SecureTokenStorage {
-    private val dataStore = context.secureTokenDataStore
+/** Stores the token in DataStore, encrypted with a key held in the Android Keystore. */
+class AndroidSecureTokenStorage(context: Context) : SecureTokenStorage {
+    private val dataStore = context.applicationContext.secureTokenDataStore
     private val cipher = AndroidTokenCipher
 
     override suspend fun readToken(): String? = withContext(Dispatchers.IO) {
