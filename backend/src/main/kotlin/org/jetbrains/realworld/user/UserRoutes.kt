@@ -1,7 +1,7 @@
 package org.jetbrains.realworld.user
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.authenticateWith
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.resources.get
@@ -9,10 +9,10 @@ import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import org.jetbrains.realworld.config.UserJWT
+import org.jetbrains.realworld.config.JwtAuth
 import org.jetbrains.realworld.error.GenericErrorModel
 
-fun Route.userRoutes(userService: UserService) {
+fun Route.userRoutes(userService: UserService, auth: JwtAuth) {
     post<UsersResource> {
         val request = call.receive<NewUserRequest>()
 
@@ -40,14 +40,14 @@ fun Route.userRoutes(userService: UserService) {
         }
     }
 
-    authenticate {
+    authenticateWith(auth) {
         get<UserResource> { _ ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
             call.respond(HttpStatusCode.OK, UserResponse(principal.user))
         }
 
         put<UserResource> { _ ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
             val request = call.receive<UserUpdateRequest>()
 
             when (val result = userService.updateUser(principal.userId, request.user)) {

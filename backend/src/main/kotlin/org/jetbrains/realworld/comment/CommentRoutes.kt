@@ -1,8 +1,10 @@
 package org.jetbrains.realworld.comment
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.authenticateWith
+import io.ktor.server.auth.authenticateWithOptional
 import io.ktor.server.auth.principal
+import io.ktor.server.auth.principalOrNull
 import io.ktor.server.http.content.resource
 import io.ktor.server.request.receive
 import io.ktor.server.resources.delete
@@ -12,13 +14,13 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.realworld.config.UserJWT
+import org.jetbrains.realworld.config.JwtAuth
 import org.jetbrains.realworld.error.GenericErrorModel
 
-fun Route.commentRoutes(commentRepository: CommentRepository) {
-    authenticate(optional = true) {
+fun Route.commentRoutes(commentRepository: CommentRepository, auth: JwtAuth) {
+    authenticateWithOptional(auth) {
         get<CommentsResource> { resource ->
-            val principal = call.principal<UserJWT>()
+            val principal = call.principalOrNull
 
             val comments = commentRepository.getComments(resource.slug, principal?.userId)
 
@@ -27,9 +29,9 @@ fun Route.commentRoutes(commentRepository: CommentRepository) {
         }
     }
 
-    authenticate {
+    authenticateWith(auth) {
         post<CommentsResource> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
             val request = call.receive<NewCommentRequest>()
 
             val comment = commentRepository.createComment(resource.slug, principal.userId, request.comment)
@@ -39,7 +41,7 @@ fun Route.commentRoutes(commentRepository: CommentRepository) {
         }
 
         delete<CommentsResource.ById> { byId ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
 
             val success = commentRepository.deleteComment(byId.id, principal.userId)
 

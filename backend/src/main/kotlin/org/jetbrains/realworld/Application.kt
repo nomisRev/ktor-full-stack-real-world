@@ -3,9 +3,11 @@ package org.jetbrains.realworld
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
-import io.ktor.server.application.install
+import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.getAs
+import io.ktor.server.engine.embeddedServer
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
+import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.defaultheaders.*
@@ -19,15 +21,16 @@ import org.jetbrains.realworld.article.articleRoutes
 import org.jetbrains.realworld.comment.commentRoutes
 import org.jetbrains.realworld.config.Config
 import org.jetbrains.realworld.config.dependencies
-import org.jetbrains.realworld.config.configureAuthentication
 import org.jetbrains.realworld.config.configureValidation
-import kotlin.time.Duration
 
-fun main(args: Array<String>): Unit =
-    io.ktor.server.netty.EngineMain.main(args)
+fun main() {
+    val config = ApplicationConfig("application.yaml").getAs<Config>()
+    embeddedServer(Netty, host = config.server.host, port = config.server.port) {
+        module(config)
+    }.start(wait = true)
+}
 
-suspend fun Application.module() {
-    val config = environment.config.getAs<Config>()
+fun Application.module(config: Config) {
     val deps = dependencies(config)
 
     install(CallLogging)
@@ -35,14 +38,13 @@ suspend fun Application.module() {
     install(DefaultHeaders) { header(HttpHeaders.Server, "RealWorld Conduit API") }
     install(Resources)
     installMetrics()
-    configureAuthentication(deps.jwt, deps.users)
     configureValidation()
 
     routing {
-        userRoutes(deps.users)
-        profileRoutes(deps.profiles)
-        articleRoutes(deps.articles)
-        commentRoutes(deps.comments)
+        userRoutes(deps.users, deps.auth)
+        profileRoutes(deps.profiles, deps.auth)
+        articleRoutes(deps.articles, deps.auth)
+        commentRoutes(deps.comments, deps.auth)
     }
 }
 

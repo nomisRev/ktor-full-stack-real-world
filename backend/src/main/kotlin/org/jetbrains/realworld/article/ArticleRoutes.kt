@@ -1,8 +1,10 @@
 package org.jetbrains.realworld.article
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.authenticateWith
+import io.ktor.server.auth.authenticateWithOptional
 import io.ktor.server.auth.principal
+import io.ktor.server.auth.principalOrNull
 import io.ktor.server.request.receive
 import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
@@ -10,13 +12,13 @@ import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import org.jetbrains.realworld.config.UserJWT
+import org.jetbrains.realworld.config.JwtAuth
 import org.jetbrains.realworld.error.GenericErrorModel
 
-fun Route.articleRoutes(articleRepository: ArticleRepository) {
-    authenticate(optional = true) {
+fun Route.articleRoutes(articleRepository: ArticleRepository, auth: JwtAuth) {
+    authenticateWithOptional(auth) {
         get<ArticlesResource> { resource ->
-            val userId = call.principal<UserJWT>()?.userId
+            val userId = call.principalOrNull?.userId
             val tag = call.request.queryParameters["tag"]
             val author = call.request.queryParameters["author"]
             val favorited = call.request.queryParameters["favorited"]
@@ -36,7 +38,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         get<ArticlesResource.BySlug> { resource ->
-            val principal = call.principal<UserJWT>()
+            val principal = call.principalOrNull
 
             val article = articleRepository.getArticleBySlug(resource.slug, principal?.userId)
 
@@ -45,9 +47,9 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
     }
 
-    authenticate {
+    authenticateWith(auth) {
         get<ArticlesResource.Feed> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
 
             val result = articleRepository.getFeed(
                 currentUserId = principal.userId,
@@ -59,7 +61,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         post<ArticlesResource> {
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
             val request = call.receive<NewArticleRequest>()
 
             val article = articleRepository.createArticle(principal.userId, request.article)
@@ -68,7 +70,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         put<ArticlesResource.BySlug> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
             val request = call.receive<UpdateArticleRequest>()
 
             val article = articleRepository.updateArticle(resource.slug, principal.userId, request.article)
@@ -78,7 +80,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         delete<ArticlesResource.BySlug> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
 
             val success = articleRepository.deleteArticle(resource.slug, principal.userId)
 
@@ -94,7 +96,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         post<ArticlesResource.BySlug.Favorite> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
 
             val article = articleRepository.favoriteArticle(resource.parent.slug, principal.userId)
 
@@ -103,7 +105,7 @@ fun Route.articleRoutes(articleRepository: ArticleRepository) {
         }
 
         delete<ArticlesResource.BySlug.Favorite> { resource ->
-            val principal = call.principal<UserJWT>()!!
+            val principal = call.principal
 
             val article = articleRepository.unfavoriteArticle(resource.parent.slug, principal.userId)
 

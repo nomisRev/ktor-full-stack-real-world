@@ -10,7 +10,7 @@ group = "org.jetbrains"
 version = "0.0.1"
 
 application {
-    mainClass = "io.ktor.server.netty.EngineMain"
+    mainClass = "org.jetbrains.realworld.ApplicationKt"
 
     val isDevelopment: Boolean = project.ext.has("development")
     applicationDefaultJvmArgs = listOf("-Dio.ktor.development=$isDevelopment")
@@ -25,6 +25,7 @@ kotlin {
             "-Xcollection-literals",
             "-Xname-based-destructuring=complete",
         )
+        optIn.add("io.ktor.utils.io.ExperimentalKtorApi")
         allWarningsAsErrors = true
         extraWarnings = true
     }
