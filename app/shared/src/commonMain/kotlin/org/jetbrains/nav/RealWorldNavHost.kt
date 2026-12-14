@@ -17,16 +17,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import org.jetbrains.auth.AuthViewModel
+import kotlinx.coroutines.launch
+import org.jetbrains.AppGraph
 import org.jetbrains.auth.LoginContent
+import org.jetbrains.auth.LoginViewModel
 import org.jetbrains.auth.RegisterContent
+import org.jetbrains.auth.RegisterViewModel
 import org.jetbrains.detail.ArticleDetailContent
 import org.jetbrains.detail.ArticleDetailViewModel
 import org.jetbrains.feed.FeedContent
@@ -38,15 +43,13 @@ import org.jetbrains.profile.ProfileViewModel
 import kotlin.reflect.typeOf
 
 @Composable
-fun RealWorldNavHost(
-    listViewModel: ArticleListViewModel,
-    detailViewModel: ArticleDetailViewModel,
-    authViewModel: AuthViewModel,
-    feedViewModel: FeedViewModel,
-    profileViewModel: ProfileViewModel
-) {
+fun RealWorldNavHost(graph: AppGraph) {
+    val client = graph.client
+    val authRepository = graph.authRepository
+
     val navController = rememberNavController()
-    val isAuthenticated by authViewModel.isAuthenticated.collectAsState()
+    val scope = rememberCoroutineScope()
+    val isAuthenticated by authRepository.isAuthenticated.collectAsState()
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
@@ -101,11 +104,13 @@ fun RealWorldNavHost(
             ArticleListContent,
             Modifier.padding(innerPadding)
         ) {
+            // Each destination creates its view model, which lives as long as its back stack entry.
             composable<LoginContent> {
-                val uiState by authViewModel.loginViewModel.uiState.collectAsState()
+                val loginViewModel = viewModel { LoginViewModel(client, authRepository) }
+                val uiState by loginViewModel.uiState.collectAsState()
                 LoginContent(
                     uiState = uiState,
-                    onLogin = authViewModel.loginViewModel::login,
+                    onLogin = loginViewModel::login,
                     onNavigateToRegister = {
                         navController.navigate(RegisterContent)
                     }
@@ -113,10 +118,11 @@ fun RealWorldNavHost(
             }
 
             composable<RegisterContent> {
-                val uiState by authViewModel.registerViewModel.uiState.collectAsState()
+                val registerViewModel = viewModel { RegisterViewModel(client, authRepository) }
+                val uiState by registerViewModel.uiState.collectAsState()
                 RegisterContent(
                     uiState = uiState,
-                    onRegister = authViewModel.registerViewModel::register,
+                    onRegister = registerViewModel::register,
                     onNavigateToLogin = {
                         navController.popBackStack()
                     }
@@ -124,6 +130,7 @@ fun RealWorldNavHost(
             }
 
             composable<ArticleListContent> {
+                val listViewModel = viewModel { ArticleListViewModel(client) }
                 val uiState by listViewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
@@ -145,6 +152,7 @@ fun RealWorldNavHost(
 
             composable<ArticleDetail>(typeMap = mapOf(typeOf<Slug>() to SlugNavType)) { backStackEntry: NavBackStackEntry ->
                 val slug = backStackEntry.toRoute<ArticleDetail>().slug
+                val detailViewModel = viewModel { ArticleDetailViewModel(client) }
                 val uiState by detailViewModel.uiState.collectAsState()
 
                 LaunchedEffect(slug) {
@@ -155,6 +163,7 @@ fun RealWorldNavHost(
             }
 
             composable<FeedContent> {
+                val feedViewModel = viewModel { FeedViewModel(client) }
                 val uiState by feedViewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
@@ -171,6 +180,7 @@ fun RealWorldNavHost(
             }
 
             composable<ProfileContent> {
+                val profileViewModel = viewModel { ProfileViewModel(client) }
                 val uiState by profileViewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
@@ -181,11 +191,14 @@ fun RealWorldNavHost(
                     uiState = uiState,
                     onRefresh = profileViewModel::loadProfile,
                     onLogout = {
-                        authViewModel.logout()
-                        selectedTab = 0
-                        navController.navigate(ArticleListContent) {
-                            popUpTo(ArticleListContent) {
-                                inclusive = true
+                        // Not the scope of the profile view model: leaving this destination would cancel it.
+                        scope.launch {
+                            authRepository.clearToken()
+                            selectedTab = 0
+                            navController.navigate(ArticleListContent) {
+                                popUpTo(ArticleListContent) {
+                                    inclusive = true
+                                }
                             }
                         }
                     }
