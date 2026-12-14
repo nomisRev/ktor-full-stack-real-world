@@ -112,14 +112,89 @@ class SessionCookieTest {
     }
 
     @Test
-    fun logoutExpiresTheCookie() = withApp {
+    fun theCookieHoldsASessionIdAndNotTheToken() = withApp {
+        val user = newTestUser()
+        val token = assertNotNull(register(user, browser = false).body<UserResponse>().user.token)
+
+        val cookie = assertNotNull(login(user, browser = true).sessionCookie())
+
+        assertTrue(cookie.value.isNotBlank())
+        assertTrue(token !in cookie.value)
+        assertTrue('.' !in cookie.value, "a JWT has dots, a session id has none")
+    }
+
+    @Test
+    fun logoutEndsTheSessionOnTheServer() = withApp {
+        val cookie = assertNotNull(register(newTestUser(), browser = true).sessionCookie())
+        assertEquals(HttpStatusCode.OK, currentUser(cookie, browser = true).status)
+
+        val response = post("/api/users/logout") {
+            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
+        }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        val cleared = assertNotNull(response.sessionCookie())
+        assertEquals("", cleared.value)
+        assertEquals(0, cleared.maxAge)
+        // A copy of the old cookie is worthless after logout.
+        assertEquals(HttpStatusCode.Unauthorized, currentUser(cookie, browser = true).status)
+    }
+
+    @Test
+    fun logoutWithoutASessionSucceeds() = withApp {
         val response = post("/api/users/logout") { header(SESSION_COOKIE_HEADER, "1") }
 
         assertEquals(HttpStatusCode.NoContent, response.status)
-        val cookie = assertNotNull(response.sessionCookie())
-        assertEquals("", cookie.value)
-        assertEquals(0, cookie.maxAge)
-        assertTrue(cookie.httpOnly)
+    }
+
+    @Test
+    fun eachLoginGetsItsOwnSession() = withApp {
+        val user = newTestUser()
+        val first = assertNotNull(register(user, browser = true).sessionCookie())
+        val second = assertNotNull(login(user, browser = true).sessionCookie())
+
+        assertTrue(first.value != second.value)
+    }
+
+    @Test
+    fun anUnknownSessionIdIsUnauthorized() = withApp {
+        val response = get("/api/user") {
+            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Cookie, "realworld_session=0123456789abcdef0123456789abcdef")
+        }
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun publicRoutesAnswerABrowserWithoutASession() = withApp {
+        val response = get("/api/articles") { header(SESSION_COOKIE_HEADER, "1") }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun publicRoutesAnswerABrowserWhoseSessionIsGone() = withApp {
+        // After a server restart the browser still sends the id of a session that no longer exists.
+        val response = get("/api/articles") {
+            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Cookie, "realworld_session=0123456789abcdef0123456789abcdef")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun theSessionAuthenticatesOtherRoutes() = withApp {
+        val cookie = assertNotNull(register(newTestUser(), browser = true).sessionCookie())
+
+        val response = get("/api/articles/feed") {
+            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
     }
 
     @Test

@@ -1,30 +1,41 @@
 package org.jetbrains.realworld.user
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.auth.authenticateWith
+import io.ktor.server.auth.clearSession
 import io.ktor.server.auth.principal
+import io.ktor.server.auth.setSession
 import io.ktor.server.request.receive
 import io.ktor.server.resources.get
 import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import org.jetbrains.realworld.config.JwtAuth
-import org.jetbrains.realworld.config.WebConfig
-import org.jetbrains.realworld.config.clearSessionCookie
-import org.jetbrains.realworld.config.sessionUser
-import org.jetbrains.realworld.config.withoutTokenForBrowser
+import io.ktor.server.routing.RoutingContext
+import org.jetbrains.realworld.config.Auth
+import org.jetbrains.realworld.config.authenticated
+import org.jetbrains.realworld.config.newSession
+import org.jetbrains.realworld.config.wantsSessionCookie
 import org.jetbrains.realworld.error.GenericErrorModel
 import kotlin.time.Duration
 
-fun Route.userRoutes(userService: UserService, auth: JwtAuth, web: WebConfig, tokenLifetime: Duration) {
+/**
+ * Signs [user] in. A browser client gets a server-side session and an `HttpOnly` cookie with its id, and no token
+ * that a script could read; every other client gets the token in the body.
+ */
+private fun RoutingContext.signedIn(userId: Long, user: User, auth: Auth, sessionLifetime: Duration): User {
+    if (!call.wantsSessionCookie) return user
+    auth.session.setSession(newSession(userId, sessionLifetime))
+    return user.copy(token = null)
+}
+
+fun Route.userRoutes(userService: UserService, auth: Auth, sessionLifetime: Duration) {
     post<UsersResource> {
         val request = call.receive<NewUserRequest>()
 
         when (val result = userService.registerUser(request.user)) {
             is UserService.RegistrationResult.Success -> call.respond(
                 HttpStatusCode.Created,
-                UserResponse(call.sessionUser(result.user, web, tokenLifetime)),
+                UserResponse(signedIn(result.userId, result.user, auth, sessionLifetime)),
             )
             is UserService.RegistrationResult.Conflict -> call.respond(
                 HttpStatusCode.UnprocessableEntity,
@@ -41,7 +52,7 @@ fun Route.userRoutes(userService: UserService, auth: JwtAuth, web: WebConfig, to
         when (result) {
             is UserService.LoginResult.Success -> call.respond(
                 HttpStatusCode.OK,
-                UserResponse(call.sessionUser(result.user, web, tokenLifetime)),
+                UserResponse(signedIn(result.userId, result.user, auth, sessionLifetime)),
             )
             is UserService.LoginResult.UserNotFound,
             is UserService.LoginResult.InvalidCredentials -> call.respond(
@@ -53,14 +64,14 @@ fun Route.userRoutes(userService: UserService, auth: JwtAuth, web: WebConfig, to
 
     // Not authenticated on purpose: an expired session must still be able to drop its cookie.
     post<UsersResource.Logout> {
-        call.clearSessionCookie(web)
+        auth.session.clearSession()
         call.respond(HttpStatusCode.NoContent)
     }
 
-    authenticateWith(auth) {
+    authenticated(auth) {
         get<UserResource> { _ ->
             val principal = call.principal
-            call.respond(HttpStatusCode.OK, UserResponse(call.withoutTokenForBrowser(principal.user)))
+            call.respond(HttpStatusCode.OK, UserResponse(principal.user))
         }
 
         put<UserResource> { _ ->
@@ -70,7 +81,7 @@ fun Route.userRoutes(userService: UserService, auth: JwtAuth, web: WebConfig, to
             when (val result = userService.updateUser(principal.userId, request.user)) {
                 is UserService.UpdateResult.Success -> call.respond(
                     HttpStatusCode.OK,
-                    UserResponse(call.withoutTokenForBrowser(result.user)),
+                    UserResponse(if (call.wantsSessionCookie) result.user.copy(token = null) else result.user),
                 )
                 UserService.UpdateResult.NotFound -> call.respond(
                     HttpStatusCode.NotFound,

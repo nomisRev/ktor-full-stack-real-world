@@ -17,7 +17,7 @@ class UsersResource(val root: Root = Root) {
 /**
  * Browser clients send this header, with any value, on every request to opt in to a cookie session.
  *
- * Login and registration then answer with an `HttpOnly` cookie instead of a token in the body, and later
+ * Login and registration then answer with an `HttpOnly` cookie that holds a session id instead of a token in the body, and later
  * requests are authenticated by that cookie. The backend ignores the cookie on requests without the header:
  * another site cannot add a custom header without passing the CORS check, which keeps the cookie from being
  * used in forged requests.

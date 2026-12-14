@@ -9,7 +9,7 @@ import org.jetbrains.realworld.user.Argon2Hasher
 import org.jetbrains.realworld.user.UserService
 
 class Dependencies(
-    val auth: JwtAuth,
+    val auth: Auth,
     val users: UserService,
     val profiles: ProfileRepository,
     val comments: CommentRepository,
@@ -46,5 +46,6 @@ fun Application.dependencies(config: Config): Dependencies {
     val profileRepository = ProfileRepository(database)
     val articleRepository = ArticleRepository(database)
     val commentRepository = CommentRepository(database)
-    return Dependencies(jwtAuth(config.jwt, userService), userService, profileRepository, commentRepository, articleRepository)
+    val auth = Auth(jwtAuth(config.jwt, userService), sessionAuth(config.web, config.jwt.expiration, userService))
+    return Dependencies(auth, userService, profileRepository, commentRepository, articleRepository)
 }

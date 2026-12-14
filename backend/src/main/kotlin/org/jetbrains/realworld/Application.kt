@@ -3,6 +3,7 @@ package org.jetbrains.realworld
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
+import io.ktor.server.auth.install
 import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.engine.embeddedServer
@@ -41,9 +42,10 @@ fun Application.module(config: Config) {
     installMetrics()
     configureValidation()
     configureCors(config.web)
+    install(deps.auth.session)
 
     routing {
-        userRoutes(deps.users, deps.auth, config.web, config.jwt.expiration)
+        userRoutes(deps.users, deps.auth, config.jwt.expiration)
         profileRoutes(deps.profiles, deps.auth)
         articleRoutes(deps.articles, deps.auth)
         commentRoutes(deps.comments, deps.auth)
