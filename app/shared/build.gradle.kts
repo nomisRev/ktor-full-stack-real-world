@@ -82,6 +82,11 @@ kotlin {
             implementation(ktorLibs.client.contentNegotiation)
             implementation(ktorLibs.serialization.kotlinx.json)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(ktorLibs.client.mock)
+        }
         jvmMain.dependencies {
             implementation(ktorLibs.client.cio)
         }
