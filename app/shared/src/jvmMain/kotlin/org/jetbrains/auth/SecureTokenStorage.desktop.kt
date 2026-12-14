@@ -1,7 +1,5 @@
 package org.jetbrains.auth
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -22,10 +20,8 @@ private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
 private const val GCM_TAG_LENGTH_BITS = 128
 private const val IV_LENGTH_BYTES = 12
 
-@Composable
-actual fun rememberSecureTokenStorage(): SecureTokenStorage = remember { DesktopSecureTokenStorage() }
-
-private class DesktopSecureTokenStorage : SecureTokenStorage {
+/** Stores the token in the user preferences, encrypted with a key kept in a keystore file in the home directory. */
+class DesktopSecureTokenStorage : SecureTokenStorage {
     private val preferences: Preferences = Preferences.userRoot().node(PREF_NODE)
     private val secretKey: SecretKey by lazy { loadOrCreateSecretKey() }
 

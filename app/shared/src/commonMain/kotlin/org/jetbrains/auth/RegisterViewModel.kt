@@ -22,7 +22,6 @@ import org.jetbrains.realworld.user.UsersResource
 class RegisterViewModel(
     private val client: HttpClient,
     private val authRepository: AuthRepository,
-    private val onRegistrationSuccess: () -> Unit
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<RegisterUiState>(RegisterUiState.Initial)
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
@@ -48,7 +47,6 @@ class RegisterViewModel(
                     val token = requireNotNull(userResponse.user.token)
                     authRepository.saveToken(token)
                     _uiState.value = RegisterUiState.Success(userResponse.user.username)
-                    onRegistrationSuccess()
                 } else {
                     val errorResponse = response.body<GenericErrorModel>()
                     _uiState.value = RegisterUiState.Error(errorResponse.message())
