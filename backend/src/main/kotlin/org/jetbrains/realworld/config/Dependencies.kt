@@ -22,9 +22,20 @@ data class ServerConfig(
     val port: Int,
 )
 
+/**
+ * @param allowedOrigins the origins of the web app, such as `https://app.example.com`, that may call the API from a browser.
+ * @param secureCookie whether the session cookie is sent over HTTPS only. Turn it off only for local development.
+ */
+@Serializable
+data class WebConfig(
+    val allowedOrigins: List<String>,
+    val secureCookie: Boolean,
+)
+
 @Serializable
 data class Config(
     val server: ServerConfig,
+    val web: WebConfig,
     val jwt: JwtConfig,
     val database: DatabaseConfig,
 )

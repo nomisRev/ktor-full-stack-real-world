@@ -8,7 +8,21 @@ import org.jetbrains.realworld.Root
 class UsersResource(val root: Root = Root) {
     @Resource("login")
     class Login(val parent: UsersResource)
+
+    /** Ends a cookie session: the browser cannot remove the cookie itself. */
+    @Resource("logout")
+    class Logout(val parent: UsersResource)
 }
+
+/**
+ * Browser clients send this header, with any value, on every request to opt in to a cookie session.
+ *
+ * Login and registration then answer with an `HttpOnly` cookie instead of a token in the body, and later
+ * requests are authenticated by that cookie. The backend ignores the cookie on requests without the header:
+ * another site cannot add a custom header without passing the CORS check, which keeps the cookie from being
+ * used in forged requests.
+ */
+const val SESSION_COOKIE_HEADER = "X-Session-Cookie"
 
 @Resource("/user")
 class UserResource(val root: Root = Root)

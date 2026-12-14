@@ -21,6 +21,7 @@ import org.jetbrains.realworld.article.articleRoutes
 import org.jetbrains.realworld.comment.commentRoutes
 import org.jetbrains.realworld.config.Config
 import org.jetbrains.realworld.config.dependencies
+import org.jetbrains.realworld.config.configureCors
 import org.jetbrains.realworld.config.configureValidation
 
 fun main() {
@@ -39,9 +40,10 @@ fun Application.module(config: Config) {
     install(Resources)
     installMetrics()
     configureValidation()
+    configureCors(config.web)
 
     routing {
-        userRoutes(deps.users, deps.auth)
+        userRoutes(deps.users, deps.auth, config.web, config.jwt.expiration)
         profileRoutes(deps.profiles, deps.auth)
         articleRoutes(deps.articles, deps.auth)
         commentRoutes(deps.comments, deps.auth)

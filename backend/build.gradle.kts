@@ -59,6 +59,7 @@ dependencies {
     implementation(ktorLibs.server.requestValidation)
     implementation(ktorLibs.server.statusPages)
     implementation(ktorLibs.server.callLogging)
+    implementation(ktorLibs.server.cors)
 
     implementation(ktorLibs.server.auth.jwt)
     implementation(libs.bouncycastle)
