@@ -1,105 +1,61 @@
 package org.jetbrains.auth
 
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
-import java.security.KeyStore
-import java.security.SecureRandom
-import java.util.Base64
-import java.util.prefs.Preferences
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
+import com.github.javakeyring.BackendNotSupportedException
+import com.github.javakeyring.Keyring
+import com.github.javakeyring.PasswordAccessException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private const val PREF_NODE = "org/jetbrains/realworld/auth"
-private const val TOKEN_KEY = "auth_token"
-private const val KEY_ALIAS = "realworld-auth-token"
-private const val KEYSTORE_TYPE = "JCEKS"
-private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
-private const val GCM_TAG_LENGTH_BITS = 128
-private const val IV_LENGTH_BYTES = 12
+private const val KEYRING_SERVICE = "org.jetbrains.realworld.auth"
+private const val KEYRING_ACCOUNT = "auth_token"
 
-/** Stores the token in the user preferences, encrypted with a key kept in a keystore file in the home directory. */
-class DesktopSecureTokenStorage : SecureTokenStorage {
-    private val preferences: Preferences = Preferences.userRoot().node(PREF_NODE)
-    private val secretKey: SecretKey by lazy { loadOrCreateSecretKey() }
+/**
+ * Stores the token in the credential store of the operating system: Keychain on macOS, Credential Manager
+ * on Windows, and the Secret Service or KWallet on Linux.
+ *
+ * The store keeps the token encrypted for the logged-in user. It does not protect the token from other
+ * programs that run as the same user.
+ */
+class DesktopSecureTokenStorage private constructor(
+    private val keyring: Keyring,
+    private val service: String,
+) : SecureTokenStorage, AutoCloseable {
 
-    override suspend fun readToken(): String? {
-        val encoded = preferences.get(TOKEN_KEY, null) ?: return null
-        return decrypt(encoded)
-    }
-
-    override suspend fun saveToken(token: String) {
-        preferences.put(TOKEN_KEY, encrypt(token))
-        preferences.flush()
-    }
-
-    override suspend fun clearToken() {
-        preferences.remove(TOKEN_KEY)
-        preferences.flush()
-    }
-
-    private fun encrypt(token: String): String {
-        val iv = ByteArray(IV_LENGTH_BYTES).also { SecureRandom().nextBytes(it) }
-        val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
-        val ciphertext = cipher.doFinal(token.encodeToByteArray())
-        return Base64.getEncoder().encodeToString(iv + ciphertext)
-    }
-
-    private fun decrypt(encoded: String): String? = runCatching {
-        val payload = Base64.getDecoder().decode(encoded)
-        val iv = payload.copyOfRange(0, IV_LENGTH_BYTES)
-        val ciphertext = payload.copyOfRange(IV_LENGTH_BYTES, payload.size)
-        val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
-        cipher.doFinal(ciphertext).decodeToString()
-    }.getOrNull()
-
-    private fun loadOrCreateSecretKey(): SecretKey {
-        val keyStorePath = keyStorePath()
-        Files.createDirectories(keyStorePath.parent)
-
-        val keyStore = KeyStore.getInstance(KEYSTORE_TYPE)
-        val password = keyStorePassword()
-        if (Files.exists(keyStorePath)) {
-            Files.newInputStream(keyStorePath).use { keyStore.load(it, password) }
-        } else {
-            keyStore.load(null, password)
+    override suspend fun readToken(): String? = withContext(Dispatchers.IO) {
+        try {
+            keyring.getPassword(service, KEYRING_ACCOUNT)
+        } catch (_: PasswordAccessException) {
+            // The stores report a missing entry and an unreadable one the same way.
+            null
         }
-
-        if (!keyStore.containsAlias(KEY_ALIAS)) {
-            val keyGenerator = KeyGenerator.getInstance("AES")
-            keyGenerator.init(256)
-            val generatedKey = keyGenerator.generateKey()
-            keyStore.setEntry(
-                KEY_ALIAS,
-                KeyStore.SecretKeyEntry(generatedKey),
-                KeyStore.PasswordProtection(password),
-            )
-            Files.newOutputStream(keyStorePath).use { keyStore.store(it, password) }
-            makeOwnerReadableOnly(keyStorePath)
-        }
-
-        return keyStore.getKey(KEY_ALIAS, password) as SecretKey
     }
 
-    private fun keyStorePath(): Path = Paths.get(
-        System.getProperty("user.home"),
-        ".realworld",
-        "auth-token.jceks",
-    )
+    override suspend fun saveToken(token: String) = withContext(Dispatchers.IO) {
+        keyring.setPassword(service, KEYRING_ACCOUNT, token)
+    }
 
-    private fun keyStorePassword(): CharArray = "realworld-local-token-keystore".toCharArray()
-
-    private fun makeOwnerReadableOnly(path: Path) {
-        runCatching {
-            val file = path.toFile()
-            file.setReadable(false, false)
-            file.setWritable(false, false)
-            file.setReadable(true, true)
-            file.setWritable(true, true)
+    override suspend fun clearToken() = withContext(Dispatchers.IO) {
+        try {
+            keyring.deletePassword(service, KEYRING_ACCOUNT)
+        } catch (_: PasswordAccessException) {
+            // Nothing was stored.
         }
+    }
+
+    override fun close() {
+        keyring.close()
+    }
+
+    companion object {
+        /**
+         * Returns `null` when this system has no credential store, for example Linux without a keyring
+         * service. There is no fallback to a file: the caller then keeps the token in memory only.
+         */
+        fun createOrNull(service: String = KEYRING_SERVICE): DesktopSecureTokenStorage? =
+            try {
+                DesktopSecureTokenStorage(Keyring.create(), service)
+            } catch (_: BackendNotSupportedException) {
+                null
+            }
     }
 }

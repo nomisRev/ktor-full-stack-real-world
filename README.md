@@ -59,6 +59,17 @@ Xcode runs Gradle without extra arguments, so for an iOS build set the property 
 realworld.apiBaseUrl=https://api.example.com
 ```
 
+## Where the app keeps the auth token
+
+| Platform | Storage |
+|----------|---------|
+| Android  | DataStore, encrypted with a key in the Android Keystore |
+| iOS      | Keychain |
+| Desktop  | The credential store of the operating system: Keychain on macOS, Credential Manager on Windows, Secret Service or KWallet on Linux |
+
+The desktop app never writes the token to a file. On a system without a credential store, such as Linux without a keyring service, it keeps the token in memory, shows a warning at startup, and you sign in again after a restart.
+The credential store protects the token from other users and from copies of your home directory, not from other programs that run as you.
+
 ## Development Guidelines
 
 For detailed development guidelines, please refer to the [Guidelines](docs/guidelines.MD) document. These guidelines cover:
