@@ -17,12 +17,12 @@ import org.jetbrains.config.BuildConfig
  * The app-scoped dependencies. Each platform entry point creates one, passes it to [App] and closes it when
  * the app goes away. View models are created per navigation destination from what this holds.
  *
- * @param authRepository the session of the app, see [AuthRepository].
+ * @param createAuthRepository creates the session of the app, see [AuthRepository], on top of the [client].
  * @param baseUrl scheme, host and port of the backend; the default is set at build time, see the README.
  * @param engine the HTTP engine; `null` picks the default of the platform. Tests pass a `MockEngine`.
  */
 class AppGraph(
-    val authRepository: AuthRepository,
+    createAuthRepository: (HttpClient) -> AuthRepository,
     baseUrl: String = BuildConfig.API_BASE_URL,
     engine: HttpClientEngine? = null,
 ) : AutoCloseable {
@@ -31,12 +31,13 @@ class AppGraph(
         tokenStorage: SecureTokenStorage,
         baseUrl: String = BuildConfig.API_BASE_URL,
         engine: HttpClientEngine? = null,
-    ) : this(TokenAuthRepository(tokenStorage), baseUrl, engine)
+    ) : this({ client -> TokenAuthRepository(client, tokenStorage) }, baseUrl, engine)
 
     val client: HttpClient = run {
         val config: HttpClientConfig<*>.() -> Unit = {
             defaultRequest {
                 url(baseUrl)
+                // Runs for each request, after the repository below exists.
                 authRepository.authenticate(headers)
             }
             install(ContentNegotiation) {
@@ -50,14 +51,16 @@ class AppGraph(
         if (engine == null) HttpClient(config) else HttpClient(engine, config)
     }
 
+    val authRepository: AuthRepository = createAuthRepository(client)
+
     /** Restores the session at start-up. Never throws on failure. */
     suspend fun restoreSession() {
-        authRepository.restoreSession(client)
+        authRepository.restoreSession()
     }
 
     /** Signs the user out. Throws when the session could not be ended; the user is then still signed in. */
     suspend fun signOut() {
-        authRepository.signOut(client)
+        authRepository.signOut()
     }
 
     override fun close() {

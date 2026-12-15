@@ -18,8 +18,10 @@ import org.jetbrains.realworld.user.UsersResource
  * The session of the app in a browser. The backend keeps the session and sets an `HttpOnly` cookie that
  * this code can neither read nor remove, so there is no token here. The HTTP engine must send cookies to the
  * backend.
+ *
+ * @param client the client of the app, whose requests this repository authenticates.
  */
-class CookieAuthRepository : AuthRepository {
+class CookieAuthRepository(private val client: HttpClient) : AuthRepository {
     private val _isAuthenticated = MutableStateFlow(false)
     override val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
 
@@ -29,7 +31,7 @@ class CookieAuthRepository : AuthRepository {
     }
 
     /** Only the backend knows whether the browser holds a session cookie, so it is always asked. */
-    override suspend fun restoreSession(client: HttpClient) {
+    override suspend fun restoreSession() {
         _isAuthenticated.value = try {
             client.get(UserResource()).status.isSuccess()
         } catch (e: CancellationException) {
@@ -45,7 +47,7 @@ class CookieAuthRepository : AuthRepository {
     }
 
     /** Ends the session on the backend, which also expires the cookie. */
-    override suspend fun signOut(client: HttpClient) {
+    override suspend fun signOut() {
         val response = client.post(UsersResource.Logout(UsersResource()))
         check(response.status.isSuccess()) { "Signing out failed: ${response.status}" }
         _isAuthenticated.value = false

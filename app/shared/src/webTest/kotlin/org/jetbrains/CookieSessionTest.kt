@@ -24,7 +24,7 @@ class CookieSessionTest {
     @Test
     fun everyRequestOptsInToTheCookieSessionAndCarriesNoToken() = runTest {
         val engine = MockEngine { respondOk() }
-        val graph = AppGraph(CookieAuthRepository(), engine = engine)
+        val graph = AppGraph(::CookieAuthRepository, engine = engine)
 
         graph.restoreSession()
 
@@ -35,7 +35,7 @@ class CookieSessionTest {
 
     @Test
     fun startUpAsksTheBackendWhetherThereIsASession() = runTest {
-        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respondOk() })
+        val graph = AppGraph(::CookieAuthRepository, engine = MockEngine { respondOk() })
 
         graph.restoreSession()
 
@@ -44,7 +44,7 @@ class CookieSessionTest {
 
     @Test
     fun startUpWithoutASessionLeavesTheUserSignedOut() = runTest {
-        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respond("", HttpStatusCode.Unauthorized) })
+        val graph = AppGraph(::CookieAuthRepository, engine = MockEngine { respond("", HttpStatusCode.Unauthorized) })
 
         graph.restoreSession()
 
@@ -53,7 +53,7 @@ class CookieSessionTest {
 
     @Test
     fun signingInNeedsNoToken() = runTest {
-        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respondOk() })
+        val graph = AppGraph(::CookieAuthRepository, engine = MockEngine { respondOk() })
 
         graph.authRepository.signIn(user)
 
@@ -63,7 +63,7 @@ class CookieSessionTest {
     @Test
     fun signingOutEndsTheSessionOnTheBackend() = runTest {
         val engine = MockEngine { respond("", HttpStatusCode.NoContent) }
-        val graph = AppGraph(CookieAuthRepository(), engine = engine)
+        val graph = AppGraph(::CookieAuthRepository, engine = engine)
         graph.authRepository.signIn(user)
 
         graph.signOut()
@@ -76,7 +76,7 @@ class CookieSessionTest {
 
     @Test
     fun aFailedSignOutLeavesTheUserSignedIn() = runTest {
-        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respond("", HttpStatusCode.InternalServerError) })
+        val graph = AppGraph(::CookieAuthRepository, engine = MockEngine { respond("", HttpStatusCode.InternalServerError) })
         graph.authRepository.signIn(user)
 
         assertFailsWith<IllegalStateException> { graph.signOut() }

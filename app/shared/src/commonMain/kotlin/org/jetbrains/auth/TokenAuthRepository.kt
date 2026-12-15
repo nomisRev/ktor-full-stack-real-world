@@ -13,8 +13,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.jetbrains.realworld.user.User
 import org.jetbrains.realworld.user.UserResource
 
-/** Keeps the token the backend issued in [secureTokenStorage] and sends it in the `Authorization` header. */
-class TokenAuthRepository(private val secureTokenStorage: SecureTokenStorage) : AuthRepository {
+/**
+ * Keeps the token the backend issued in [secureTokenStorage] and sends it in the `Authorization` header.
+ *
+ * @param client the client of the app, whose requests this repository authenticates.
+ */
+class TokenAuthRepository(
+    private val client: HttpClient,
+    private val secureTokenStorage: SecureTokenStorage,
+) : AuthRepository {
     private val _token = MutableStateFlow<String?>(null)
     val token: StateFlow<String?> = _token.asStateFlow()
 
@@ -32,7 +39,7 @@ class TokenAuthRepository(private val secureTokenStorage: SecureTokenStorage) : 
      * Without a stored token the backend is not asked. A 401 clears the stored token; any other failure
      * (e.g. an unreachable backend) leaves the user signed out while keeping the token for the next start.
      */
-    override suspend fun restoreSession(client: HttpClient) {
+    override suspend fun restoreSession() {
         val authenticated = try {
             _token.value = secureTokenStorage.readToken()
             if (_token.value == null) {
@@ -55,7 +62,7 @@ class TokenAuthRepository(private val secureTokenStorage: SecureTokenStorage) : 
     }
 
     /** Forgets the token. A token cannot be revoked, so the backend is not involved. */
-    override suspend fun signOut(client: HttpClient) {
+    override suspend fun signOut() {
         clearToken()
     }
 

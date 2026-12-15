@@ -14,7 +14,7 @@ internal expect fun browserEngine(): HttpClientEngine
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     // No token: the backend keeps the session in an HttpOnly cookie, which scripts cannot read.
-    val graph = AppGraph(CookieAuthRepository(), engine = browserEngine())
+    val graph = AppGraph(::CookieAuthRepository, engine = browserEngine())
     ComposeViewport {
         App(graph)
     }
