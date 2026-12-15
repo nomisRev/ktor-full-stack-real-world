@@ -185,6 +185,19 @@ To run the Compose apps on different platforms:
 | `./gradlew :app:desktopApp:run`       | Run on desktop                                               |
 | `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun` | Run in browser (WebAssembly)                 |
 
+The web app is served on `http://localhost:8081` and calls the backend on port 8080.
+
+#### Signing in on the web
+
+In a browser the app holds no token. The web app signs in through three routes that the backend adds to the Conduit API: `POST /api/session` (log in), `POST /api/session/register` and `DELETE /api/session` (log out). They keep a session on the server with Ktor's typed session authentication. The browser only gets the id of that session, in an `HttpOnly`, `SameSite=Strict` cookie that scripts cannot read, and no token in the response body. The Conduit routes `POST /api/users` and `POST /api/users/login` are unchanged and answer with a token.
+
+- A request that changes something is only authenticated by the cookie when its `Origin` header is one of `web.allowedOrigins`. A page cannot set that header, so another site cannot use the cookie in a forged request.
+- Sessions are kept in memory (`SessionStorageMemory`). Restarting the backend signs every browser out, and a second backend instance would not know the sessions of the first. Replace the storage in `SessionAuth.kt` before running more than one instance.
+- A session lasts as long as a token (`jwt.expiration`).
+- `web.allowedOrigins` in `backend/src/main/resources/application.yaml` lists the origins that may call the API from a browser. Add the origin of a deployed web app there.
+- `web.secureCookie` is `false` for local development over plain HTTP. Set it to `true` wherever the API is served over HTTPS.
+- The cookie is `SameSite=Strict`, so the web app and the API must be on the same site (for example `app.example.com` and `api.example.com`).
+
 ### Running the iOS App
 
 Open the `app/iosApp/iosApp.xcodeproj` file in Xcode and run the application from there.

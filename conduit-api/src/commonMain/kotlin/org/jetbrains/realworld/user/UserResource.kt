@@ -10,6 +10,18 @@ class UsersResource(val root: Root = Root) {
     class Login(val parent: UsersResource)
 }
 
+/**
+ * The session of the web app, an addition to the Conduit API. `POST` signs in and `DELETE` signs out. Signing
+ * in answers with an `HttpOnly` cookie that holds a session id, and never with a token: a script in the
+ * browser must not get one.
+ */
+@Resource("/session")
+class SessionResource(val root: Root = Root) {
+    /** Registers a user and signs them in. */
+    @Resource("register")
+    class Register(val parent: SessionResource = SessionResource())
+}
+
 @Resource("/user")
 class UserResource(val root: Root = Root)
 

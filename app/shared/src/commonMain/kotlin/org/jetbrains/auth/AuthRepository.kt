@@ -1,60 +1,38 @@
 package org.jetbrains.auth
 
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HeadersBuilder
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import org.jetbrains.realworld.user.NewUser
+import org.jetbrains.realworld.user.User
+import org.jetbrains.realworld.user.UserLogin
 
-/** The session of the app: the token sent to the backend, and whether the user is signed in. */
-class AuthRepository(private val secureTokenStorage: SecureTokenStorage) {
-    private val _token = MutableStateFlow<String?>(null)
-    val token: StateFlow<String?> = _token.asStateFlow()
+/**
+ * The session of the app: whether the user is signed in, and how requests prove it to the backend.
+ *
+ * [TokenAuthRepository] holds a token; in a browser `CookieAuthRepository` relies on a session cookie.
+ */
+interface AuthRepository {
+    val isAuthenticated: StateFlow<Boolean>
 
-    val currentToken: String?
-        get() = _token.value
-
-    private val _isAuthenticated = MutableStateFlow(false)
-    val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
+    /** Adds what identifies the session to the [headers] of a request to the backend. */
+    fun authenticate(headers: HeadersBuilder)
 
     /**
-     * Restores the persisted session at start-up. [checkToken] asks the backend about the stored token,
-     * which is already in place when it is called.
-     *
-     * Never throws, except for cancellation: without a stored token [checkToken] is not called, a 401 clears
-     * the stored token, and any other failure (e.g. an unreachable backend) leaves the user signed out
-     * while keeping the token for the next start.
+     * Restores the session at start-up, asking the backend whether it is still valid.
+     * Never throws, except for cancellation: any failure leaves the user signed out.
      */
-    suspend fun restoreSession(checkToken: suspend () -> HttpStatusCode) {
-        val authenticated = try {
-            _token.value = secureTokenStorage.readToken()
-            if (_token.value == null) {
-                false
-            } else {
-                val status = checkToken()
-                if (status == HttpStatusCode.Unauthorized) clearToken()
-                status.isSuccess()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        _isAuthenticated.value = authenticated
-    }
+    suspend fun restoreSession()
 
-    /** Persists the [token] the backend issued on login or registration, and signs the user in. */
-    suspend fun saveToken(token: String) {
-        secureTokenStorage.saveToken(token)
-        _token.value = token
-        _isAuthenticated.value = true
-    }
+    /** Asks the backend to sign in with [credentials]. On success, pass the user it answers with to [signIn]. */
+    suspend fun login(credentials: UserLogin): HttpResponse
 
-    /** Signs the user out and forgets the token. */
-    suspend fun clearToken() {
-        secureTokenStorage.clearToken()
-        _token.value = null
-        _isAuthenticated.value = false
-    }
+    /** Asks the backend to register [newUser]. On success, pass the user it answers with to [signIn]. */
+    suspend fun register(newUser: NewUser): HttpResponse
+
+    /** Signs the user in with the [user] that [login] or [register] returned. */
+    suspend fun signIn(user: User)
+
+    /** Signs the user out. Throws when the session could not be ended; the user is then still signed in. */
+    suspend fun signOut()
 }

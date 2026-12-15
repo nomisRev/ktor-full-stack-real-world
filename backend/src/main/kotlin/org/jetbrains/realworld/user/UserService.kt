@@ -41,7 +41,7 @@ class UserService(
     private val hasher: Argon2Hasher
 ) {
     sealed class RegistrationResult {
-        data class Success(val user: User) : RegistrationResult()
+        data class Success(val userId: Long, val user: User) : RegistrationResult()
         data class Conflict(val message: String) : RegistrationResult()
     }
 
@@ -63,6 +63,7 @@ class UserService(
                 }.value
 
                 RegistrationResult.Success(
+                    userId,
                     User(
                         email = registration.email,
                         username = registration.username,
@@ -89,7 +90,7 @@ class UserService(
     )
 
     sealed class LoginResult {
-        data class Success(val user: User) : LoginResult()
+        data class Success(val userId: Long, val user: User) : LoginResult()
         object UserNotFound : LoginResult()
         object InvalidCredentials : LoginResult()
     }
@@ -118,6 +119,7 @@ class UserService(
         return if (success) {
             val newToken = transaction(database) { createAndUpdateToken(credentials.userId) }
             Success(
+                credentials.userId,
                 User(
                     email = credentials.email,
                     username = credentials.username,

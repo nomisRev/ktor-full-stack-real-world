@@ -7,6 +7,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.SimpleAuthenticationScheme
 import io.ktor.server.auth.UnauthorizedHandler
 import io.ktor.server.auth.jwt.jwt
+import io.ktor.server.auth.MultiUnauthorizedHandler
 import io.ktor.server.response.respond
 import kotlinx.serialization.Serializable
 import org.jetbrains.realworld.error.GenericErrorModel
@@ -24,9 +25,29 @@ data class JwtConfig(
     val expiration: Duration,
 )
 
-data class UserJWT(val userId: Long, val user: User)
+/** Who makes the request: an [AuthenticatedUser], or [Anonymous] on routes that anyone may call. */
+sealed interface Visitor {
+    val userIdOrNull: Long?
+}
 
-/** Typed authentication scheme of the API: routes inside `authenticateWith(auth)` read a [UserJWT] from `call.principal`. */
+/** A signed-in user. The subtype says how the request was authenticated. */
+sealed interface AuthenticatedUser : Visitor {
+    val userId: Long
+    val user: User
+    override val userIdOrNull: Long get() = userId
+}
+
+/** Authenticated by the token in the `Authorization` header. */
+data class UserJWT(override val userId: Long, override val user: User) : AuthenticatedUser
+
+/** Authenticated by the session cookie of the web app. [user] carries no token: a script must not get one. */
+data class UserSession(override val userId: Long, override val user: User) : AuthenticatedUser
+
+data object Anonymous : Visitor {
+    override val userIdOrNull: Long? get() = null
+}
+
+/** Typed JWT scheme of the API, for the clients that send an `Authorization: Token …` header. */
 typealias JwtAuth = SimpleAuthenticationScheme<UserJWT>
 
 fun jwtAuth(config: JwtConfig, users: UserService): JwtAuth =
@@ -56,6 +77,11 @@ fun jwtAuth(config: JwtConfig, users: UserService): JwtAuth =
             call.respond(HttpStatusCode.Unauthorized, GenericErrorModel("Token is missing, or invalid"))
         }
     }
+
+/** The answer when neither the session nor the token authenticates the request. */
+internal val unauthorized = MultiUnauthorizedHandler {
+    call.respond(HttpStatusCode.Unauthorized, GenericErrorModel("Token is missing, or invalid"))
+}
 
 /** Rejects the token with [message]; the call is answered here, so `onUnauthorized` is skipped. */
 private suspend fun ApplicationCall.unauthorized(message: String): UserJWT? {

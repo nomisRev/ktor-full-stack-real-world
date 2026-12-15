@@ -1,10 +1,7 @@
 package org.jetbrains.realworld.article
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.auth.authenticateWith
-import io.ktor.server.auth.authenticateWithOptional
 import io.ktor.server.auth.principal
-import io.ktor.server.auth.principalOrNull
 import io.ktor.server.request.receive
 import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
@@ -12,13 +9,15 @@ import io.ktor.server.resources.post
 import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import org.jetbrains.realworld.config.JwtAuth
+import org.jetbrains.realworld.config.Auth
+import org.jetbrains.realworld.config.authenticated
+import org.jetbrains.realworld.config.optionallyAuthenticated
 import org.jetbrains.realworld.error.GenericErrorModel
 
-fun Route.articleRoutes(articleRepository: ArticleRepository, auth: JwtAuth) {
-    authenticateWithOptional(auth) {
+fun Route.articleRoutes(articleRepository: ArticleRepository, auth: Auth) {
+    optionallyAuthenticated(auth) {
         get<ArticlesResource> { resource ->
-            val userId = call.principalOrNull?.userId
+            val userId = call.principal.userIdOrNull
             val tag = call.request.queryParameters["tag"]
             val author = call.request.queryParameters["author"]
             val favorited = call.request.queryParameters["favorited"]
@@ -38,16 +37,16 @@ fun Route.articleRoutes(articleRepository: ArticleRepository, auth: JwtAuth) {
         }
 
         get<ArticlesResource.BySlug> { resource ->
-            val principal = call.principalOrNull
+            val principal = call.principal
 
-            val article = articleRepository.getArticleBySlug(resource.slug, principal?.userId)
+            val article = articleRepository.getArticleBySlug(resource.slug, principal.userIdOrNull)
 
             if (article != null) call.respond(HttpStatusCode.OK, SingleArticleResponse(article))
             else call.respond(HttpStatusCode.NotFound, GenericErrorModel("article not found"))
         }
     }
 
-    authenticateWith(auth) {
+    authenticated(auth) {
         get<ArticlesResource.Feed> { resource ->
             val principal = call.principal
 

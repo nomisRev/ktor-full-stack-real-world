@@ -17,6 +17,13 @@ database:
         locations: "classpath:db/migration"
         baselineOnMigrate: true
 
+web:
+    # The origin of the web app in local development, see app/webApp/build.gradle.kts.
+    allowedOrigins:
+        - "http://localhost:8081"
+    # Local development runs over plain HTTP. Set this to true wherever the API is served over HTTPS.
+    secureCookie: false
+
 jwt:
     secret: "realworld-jwt-secret-key-should-be-at-least-32-characters"
     issuer: "realworld-api"

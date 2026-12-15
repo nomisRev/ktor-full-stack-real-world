@@ -50,11 +50,11 @@ class AuthFlowTest : MainDispatcherTest() {
             else -> respondError(HttpStatusCode.NotFound, "Not found")
         }
     }
-    private val authRepository = graph.authRepository
+    private val authRepository = graph.authRepository as TokenAuthRepository
 
     // What the nav host creates for the login and register destinations.
-    private fun loginViewModel() = LoginViewModel(graph.client, authRepository)
-    private fun registerViewModel() = RegisterViewModel(graph.client, authRepository)
+    private fun loginViewModel() = LoginViewModel(authRepository)
+    private fun registerViewModel() = RegisterViewModel(authRepository)
 
     @Test
     fun startsSignedOut() {

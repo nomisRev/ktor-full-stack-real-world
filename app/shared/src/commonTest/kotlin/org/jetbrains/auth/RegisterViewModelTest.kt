@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 
 class RegisterViewModelTest : MainDispatcherTest() {
     private val storage = FakeSecureTokenStorage()
-    private lateinit var authRepository: AuthRepository
+    private lateinit var authRepository: TokenAuthRepository
     private val requests = mutableListOf<HttpRequestData>()
 
     private fun viewModel(
@@ -36,8 +36,8 @@ class RegisterViewModelTest : MainDispatcherTest() {
             requests += request
             handler(request)
         }
-        authRepository = graph.authRepository
-        return RegisterViewModel(graph.client, graph.authRepository)
+        authRepository = graph.authRepository as TokenAuthRepository
+        return RegisterViewModel(graph.authRepository)
     }
 
     private suspend fun RegisterViewModel.awaitResult(): RegisterUiState =
