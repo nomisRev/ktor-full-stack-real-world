@@ -6,9 +6,7 @@ import androidx.compose.material.BottomNavigationDefaults
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.Icon
 import androidx.compose.material.Scaffold
-import androidx.compose.material.SnackbarDuration
 import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -48,7 +46,7 @@ import org.jetbrains.profile.ProfileViewModel
 import kotlin.reflect.typeOf
 
 @Composable
-fun RealWorldNavHost(graph: AppGraph, startupWarning: String? = null) {
+fun RealWorldNavHost(graph: AppGraph) {
     val client = graph.client
     val authRepository = graph.authRepository
 
@@ -56,13 +54,6 @@ fun RealWorldNavHost(graph: AppGraph, startupWarning: String? = null) {
     val scope = rememberCoroutineScope()
     val isAuthenticated by authRepository.isAuthenticated.collectAsState()
     var selectedTab by remember { mutableStateOf(0) }
-
-    val scaffoldState = rememberScaffoldState()
-    LaunchedEffect(startupWarning) {
-        if (startupWarning != null) {
-            scaffoldState.snackbarHostState.showSnackbar(startupWarning, duration = SnackbarDuration.Long)
-        }
-    }
 
     // After login or registration, go to the article list and drop the auth screens from the back stack.
     val navigateHomeAfterAuth = {
@@ -75,7 +66,6 @@ fun RealWorldNavHost(graph: AppGraph, startupWarning: String? = null) {
     }
 
     Scaffold(
-        scaffoldState = scaffoldState,
         bottomBar = {
             if (isAuthenticated) {
                 BottomNavigation(windowInsets = BottomNavigationDefaults.windowInsets) {
