@@ -92,6 +92,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(ktorLibs.client.cio)
+            implementation(libs.java.keyring)
         }
         iosMain.dependencies {
             implementation(ktorLibs.client.darwin)
