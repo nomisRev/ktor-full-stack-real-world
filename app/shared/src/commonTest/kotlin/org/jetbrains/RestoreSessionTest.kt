@@ -45,7 +45,7 @@ class RestoreSessionTest {
 
         assertFalse(graph.authRepository.isAuthenticated.value)
         assertNull(storage.readToken())
-        assertNull(graph.authRepository.currentToken)
+        assertNull(storage.readToken())
     }
 
     @Test

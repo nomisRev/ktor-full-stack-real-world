@@ -44,7 +44,7 @@ class RegisterViewModel(
 
                 if (response.status.isSuccess()) {
                     val userResponse = response.body<UserResponse>()
-                    authRepository.saveToken(userResponse.user.token)
+                    authRepository.signIn(userResponse.user)
                     _uiState.value = RegisterUiState.Success(userResponse.user.username)
                 } else {
                     val errorResponse = response.body<GenericErrorModel>()

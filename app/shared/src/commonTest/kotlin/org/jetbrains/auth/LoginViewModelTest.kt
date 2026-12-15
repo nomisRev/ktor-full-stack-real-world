@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 
 class LoginViewModelTest : MainDispatcherTest() {
     private val storage = FakeSecureTokenStorage()
-    private lateinit var authRepository: AuthRepository
+    private lateinit var authRepository: TokenAuthRepository
     private val requests = mutableListOf<HttpRequestData>()
 
     private fun viewModel(
@@ -36,7 +36,7 @@ class LoginViewModelTest : MainDispatcherTest() {
             requests += request
             handler(request)
         }
-        authRepository = graph.authRepository
+        authRepository = graph.authRepository as TokenAuthRepository
         return LoginViewModel(graph.client, graph.authRepository)
     }
 

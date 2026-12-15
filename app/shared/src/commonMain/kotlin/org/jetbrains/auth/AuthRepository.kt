@@ -1,75 +1,30 @@
 package org.jetbrains.auth
 
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.ktor.client.HttpClient
+import io.ktor.http.HeadersBuilder
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import org.jetbrains.realworld.user.User
 
 /**
- * The session of the app: the token sent to the backend, and whether the user is signed in.
+ * The session of the app: whether the user is signed in, and how requests prove it to the backend.
  *
- * @param secureTokenStorage where the token is kept. `null` in a browser, where the session lives in an
- * `HttpOnly` cookie that the backend sets and this code can neither read nor remove: there is no token then.
+ * [TokenAuthRepository] holds a token; in a browser `CookieAuthRepository` relies on a session cookie.
  */
-class AuthRepository(private val secureTokenStorage: SecureTokenStorage?) {
-    /** Whether the browser holds the session in a cookie, instead of this app holding a token. */
-    val usesSessionCookie: Boolean
-        get() = secureTokenStorage == null
+interface AuthRepository {
+    val isAuthenticated: StateFlow<Boolean>
 
-    private val _token = MutableStateFlow<String?>(null)
-    val token: StateFlow<String?> = _token.asStateFlow()
-
-    val currentToken: String?
-        get() = _token.value
-
-    private val _isAuthenticated = MutableStateFlow(false)
-    val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
+    /** Adds what identifies the session to the [headers] of a request to the backend. */
+    fun authenticate(headers: HeadersBuilder)
 
     /**
-     * Restores the persisted session at start-up. [checkToken] asks the backend about the stored token,
-     * which is already in place when it is called, or about the session cookie.
-     *
-     * Never throws, except for cancellation: without a stored token or cookie session [checkToken] is not called, a 401 clears
-     * the stored token, and any other failure (e.g. an unreachable backend) leaves the user signed out
-     * while keeping the token for the next start.
+     * Restores the session at start-up, asking the backend through [client] whether it is still valid.
+     * Never throws, except for cancellation: any failure leaves the user signed out.
      */
-    suspend fun restoreSession(checkToken: suspend () -> HttpStatusCode) {
-        val authenticated = try {
-            _token.value = secureTokenStorage?.readToken()
-            if (_token.value == null && !usesSessionCookie) {
-                false
-            } else {
-                val status = checkToken()
-                if (status == HttpStatusCode.Unauthorized) clearToken()
-                status.isSuccess()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        _isAuthenticated.value = authenticated
-    }
+    suspend fun restoreSession(client: HttpClient)
 
-    /**
-     * Signs the user in after a login or registration, and persists the [token] the backend issued.
-     * With a cookie session the backend sends no token and there is nothing to persist.
-     */
-    suspend fun saveToken(token: String?) {
-        if (secureTokenStorage != null) {
-            val issued = requireNotNull(token) { "The backend did not return a token" }
-            secureTokenStorage.saveToken(issued)
-            _token.value = issued
-        }
-        _isAuthenticated.value = true
-    }
+    /** Signs the user in with the [user] that a login or registration returned. */
+    suspend fun signIn(user: User)
 
-    /** Signs the user out and forgets the token. A cookie session is ended by `AppGraph.signOut`. */
-    suspend fun clearToken() {
-        secureTokenStorage?.clearToken()
-        _token.value = null
-        _isAuthenticated.value = false
-    }
+    /** Signs the user out. Throws when the session could not be ended; the user is then still signed in. */
+    suspend fun signOut(client: HttpClient)
 }

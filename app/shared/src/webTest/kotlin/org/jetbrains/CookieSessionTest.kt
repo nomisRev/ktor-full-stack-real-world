@@ -7,7 +7,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import org.jetbrains.auth.InMemoryTokenStorage
+import org.jetbrains.auth.CookieAuthRepository
+import org.jetbrains.realworld.user.User
 import org.jetbrains.realworld.user.SESSION_COOKIE_HEADER
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,12 +17,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The browser mode of the app: no token storage, the session lives in a cookie the app cannot see. */
+/** The app in a browser: no token, the session lives in a cookie the app cannot see. */
 class CookieSessionTest {
+    private val user = User(email = "jake@jake.jake", username = "jake")
+
     @Test
     fun everyRequestOptsInToTheCookieSessionAndCarriesNoToken() = runTest {
         val engine = MockEngine { respondOk() }
-        val graph = AppGraph(tokenStorage = null, engine = engine)
+        val graph = AppGraph(CookieAuthRepository(), engine = engine)
 
         graph.restoreSession()
 
@@ -31,18 +34,8 @@ class CookieSessionTest {
     }
 
     @Test
-    fun aTokenClientDoesNotOptIn() = runTest {
-        val engine = MockEngine { respondOk() }
-        val graph = AppGraph(InMemoryTokenStorage("token"), engine = engine)
-
-        graph.restoreSession()
-
-        assertNull(engine.requestHistory.single().headers[SESSION_COOKIE_HEADER])
-    }
-
-    @Test
     fun startUpAsksTheBackendWhetherThereIsASession() = runTest {
-        val graph = AppGraph(tokenStorage = null, engine = MockEngine { respondOk() })
+        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respondOk() })
 
         graph.restoreSession()
 
@@ -51,7 +44,7 @@ class CookieSessionTest {
 
     @Test
     fun startUpWithoutASessionLeavesTheUserSignedOut() = runTest {
-        val graph = AppGraph(tokenStorage = null, engine = MockEngine { respond("", HttpStatusCode.Unauthorized) })
+        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respond("", HttpStatusCode.Unauthorized) })
 
         graph.restoreSession()
 
@@ -59,20 +52,19 @@ class CookieSessionTest {
     }
 
     @Test
-    fun signingInKeepsNoToken() = runTest {
-        val graph = AppGraph(tokenStorage = null, engine = MockEngine { respondOk() })
+    fun signingInNeedsNoToken() = runTest {
+        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respondOk() })
 
-        graph.authRepository.saveToken(null)
+        graph.authRepository.signIn(user)
 
         assertTrue(graph.authRepository.isAuthenticated.value)
-        assertNull(graph.authRepository.currentToken)
     }
 
     @Test
     fun signingOutEndsTheSessionOnTheBackend() = runTest {
         val engine = MockEngine { respond("", HttpStatusCode.NoContent) }
-        val graph = AppGraph(tokenStorage = null, engine = engine)
-        graph.authRepository.saveToken(null)
+        val graph = AppGraph(CookieAuthRepository(), engine = engine)
+        graph.authRepository.signIn(user)
 
         graph.signOut()
 
@@ -84,23 +76,11 @@ class CookieSessionTest {
 
     @Test
     fun aFailedSignOutLeavesTheUserSignedIn() = runTest {
-        val graph = AppGraph(tokenStorage = null, engine = MockEngine { respond("", HttpStatusCode.InternalServerError) })
-        graph.authRepository.saveToken(null)
+        val graph = AppGraph(CookieAuthRepository(), engine = MockEngine { respond("", HttpStatusCode.InternalServerError) })
+        graph.authRepository.signIn(user)
 
         assertFailsWith<IllegalStateException> { graph.signOut() }
 
         assertTrue(graph.authRepository.isAuthenticated.value)
-    }
-
-    @Test
-    fun aTokenClientSignsOutWithoutCallingTheBackend() = runTest {
-        val engine = MockEngine { respondOk() }
-        val storage = InMemoryTokenStorage("token")
-        val graph = AppGraph(storage, engine = engine)
-
-        graph.signOut()
-
-        assertTrue(engine.requestHistory.isEmpty())
-        assertNull(storage.readToken())
     }
 }

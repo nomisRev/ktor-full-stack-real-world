@@ -1,17 +1,18 @@
 package org.jetbrains.auth
 
-import io.ktor.http.HttpStatusCode
+import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.testHttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class AuthRepositoryTest {
+class TokenAuthRepositoryTest {
     @Test
     fun startsWithoutToken() {
-        val repository = AuthRepository(FakeSecureTokenStorage(storedToken = "persisted"))
+        val repository = TokenAuthRepository(FakeSecureTokenStorage(storedToken = "persisted"))
 
         assertNull(repository.currentToken)
         assertNull(repository.token.value)
@@ -20,9 +21,9 @@ class AuthRepositoryTest {
 
     @Test
     fun restoreSessionReadsTokenFromStorageAndSignsIn() = runTest {
-        val repository = AuthRepository(FakeSecureTokenStorage(storedToken = "persisted"))
+        val repository = TokenAuthRepository(FakeSecureTokenStorage(storedToken = "persisted"))
 
-        repository.restoreSession { HttpStatusCode.OK }
+        repository.restoreSession(testHttpClient { respondOk() })
 
         assertEquals("persisted", repository.currentToken)
         assertEquals("persisted", repository.token.value)
@@ -31,9 +32,9 @@ class AuthRepositoryTest {
 
     @Test
     fun restoreSessionWithEmptyStorageStaysSignedOut() = runTest {
-        val repository = AuthRepository(FakeSecureTokenStorage())
+        val repository = TokenAuthRepository(FakeSecureTokenStorage())
 
-        repository.restoreSession { error("No token to check") }
+        repository.restoreSession(testHttpClient { error("No token to check") })
 
         assertNull(repository.currentToken)
         assertFalse(repository.isAuthenticated.value)
@@ -42,7 +43,7 @@ class AuthRepositoryTest {
     @Test
     fun saveTokenPersistsAndExposesToken() = runTest {
         val storage = FakeSecureTokenStorage()
-        val repository = AuthRepository(storage)
+        val repository = TokenAuthRepository(storage)
 
         repository.saveToken("new-token")
 
@@ -56,7 +57,7 @@ class AuthRepositoryTest {
     @Test
     fun clearTokenRemovesPersistedAndInMemoryToken() = runTest {
         val storage = FakeSecureTokenStorage()
-        val repository = AuthRepository(storage)
+        val repository = TokenAuthRepository(storage)
         repository.saveToken("new-token")
 
         repository.clearToken()
@@ -71,10 +72,10 @@ class AuthRepositoryTest {
     @Test
     fun savedTokenSurvivesANewRepository() = runTest {
         val storage = FakeSecureTokenStorage()
-        AuthRepository(storage).saveToken("new-token")
+        TokenAuthRepository(storage).saveToken("new-token")
 
-        val restarted = AuthRepository(storage)
-        restarted.restoreSession { HttpStatusCode.OK }
+        val restarted = TokenAuthRepository(storage)
+        restarted.restoreSession(testHttpClient { respondOk() })
 
         assertEquals("new-token", restarted.currentToken)
     }
