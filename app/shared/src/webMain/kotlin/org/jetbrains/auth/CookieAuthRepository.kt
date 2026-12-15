@@ -9,7 +9,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.jetbrains.realworld.user.SESSION_COOKIE_HEADER
 import org.jetbrains.realworld.user.User
 import org.jetbrains.realworld.user.UserResource
 import org.jetbrains.realworld.user.UsersResource
@@ -25,10 +24,8 @@ class CookieAuthRepository(private val client: HttpClient) : AuthRepository {
     private val _isAuthenticated = MutableStateFlow(false)
     override val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
 
-    /** Opts every request in to the cookie session; the backend ignores the cookie without this header. */
-    override fun authenticate(headers: HeadersBuilder) {
-        headers.append(SESSION_COOKIE_HEADER, "1")
-    }
+    /** Nothing to add: the browser attaches the session cookie itself. */
+    override fun authenticate(headers: HeadersBuilder) = Unit
 
     /** Only the backend knows whether the browser holds a session cookie, so it is always asked. */
     override suspend fun restoreSession() {

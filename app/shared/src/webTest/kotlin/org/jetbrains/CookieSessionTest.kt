@@ -9,7 +9,6 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.auth.CookieAuthRepository
 import org.jetbrains.realworld.user.User
-import org.jetbrains.realworld.user.SESSION_COOKIE_HEADER
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,14 +21,13 @@ class CookieSessionTest {
     private val user = User(email = "jake@jake.jake", username = "jake")
 
     @Test
-    fun everyRequestOptsInToTheCookieSessionAndCarriesNoToken() = runTest {
+    fun requestsCarryNoToken() = runTest {
         val engine = MockEngine { respondOk() }
         val graph = AppGraph(::CookieAuthRepository, engine = engine)
 
         graph.restoreSession()
 
         val request = engine.requestHistory.single()
-        assertEquals("1", request.headers[SESSION_COOKIE_HEADER])
         assertNull(request.headers[HttpHeaders.Authorization])
     }
 

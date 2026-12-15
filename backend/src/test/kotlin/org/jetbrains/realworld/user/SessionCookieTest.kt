@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.options
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -28,14 +29,14 @@ class SessionCookieTest {
     private suspend fun HttpClient.register(user: NewUser, browser: Boolean): HttpResponse =
         post("/api/users") {
             contentType(ContentType.Application.Json)
-            if (browser) header(SESSION_COOKIE_HEADER, "1")
+            if (browser) header(HttpHeaders.Origin, WEB_ORIGIN)
             setBody(NewUserRequest(user))
         }
 
     private suspend fun HttpClient.login(user: NewUser, browser: Boolean): HttpResponse =
         post("/api/users/login") {
             contentType(ContentType.Application.Json)
-            if (browser) header(SESSION_COOKIE_HEADER, "1")
+            if (browser) header(HttpHeaders.Origin, WEB_ORIGIN)
             setBody(UserLoginRequest(UserLogin(user.email, user.password)))
         }
 
@@ -43,7 +44,7 @@ class SessionCookieTest {
 
     private suspend fun HttpClient.currentUser(cookie: Cookie?, browser: Boolean): HttpResponse =
         get("/api/user") {
-            if (browser) header(SESSION_COOKIE_HEADER, "1")
+            if (browser) header(HttpHeaders.Origin, WEB_ORIGIN)
             if (cookie != null) header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
         }
 
@@ -97,13 +98,25 @@ class SessionCookieTest {
     }
 
     @Test
-    fun theCookieIsIgnoredWithoutTheSessionHeader() = withApp {
-        // What a forged cross-site request looks like: the browser attaches the cookie, but not the header.
-        val cookie = register(newTestUser(), browser = true).sessionCookie()
+    fun theCookieDoesNotAuthenticateAChangeFromOutsideTheWebApp() = withApp {
+        // A forged request: the cookie is attached, but the request does not come from the web app.
+        val cookie = assertNotNull(register(newTestUser(), browser = true).sessionCookie())
 
-        val response = currentUser(cookie, browser = false)
+        val response = put("/api/user") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
+            setBody(UserUpdateRequest(UserUpdate(bio = "forged")))
+        }
 
         assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun theCookieAuthenticatesAReadWithoutAnOriginHeader() = withApp {
+        // A browser sends no Origin header on a GET to its own origin.
+        val cookie = register(newTestUser(), browser = true).sessionCookie()
+
+        assertEquals(HttpStatusCode.OK, currentUser(cookie, browser = false).status)
     }
 
     @Test
@@ -129,7 +142,7 @@ class SessionCookieTest {
         assertEquals(HttpStatusCode.OK, currentUser(cookie, browser = true).status)
 
         val response = post("/api/users/logout") {
-            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
         }
 
@@ -143,7 +156,7 @@ class SessionCookieTest {
 
     @Test
     fun logoutWithoutASessionSucceeds() = withApp {
-        val response = post("/api/users/logout") { header(SESSION_COOKIE_HEADER, "1") }
+        val response = post("/api/users/logout") { header(HttpHeaders.Origin, WEB_ORIGIN) }
 
         assertEquals(HttpStatusCode.NoContent, response.status)
     }
@@ -160,7 +173,7 @@ class SessionCookieTest {
     @Test
     fun anUnknownSessionIdIsUnauthorized() = withApp {
         val response = get("/api/user") {
-            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.Cookie, "realworld_session=0123456789abcdef0123456789abcdef")
         }
 
@@ -169,7 +182,7 @@ class SessionCookieTest {
 
     @Test
     fun publicRoutesAnswerABrowserWithoutASession() = withApp {
-        val response = get("/api/articles") { header(SESSION_COOKIE_HEADER, "1") }
+        val response = get("/api/articles") { header(HttpHeaders.Origin, WEB_ORIGIN) }
 
         assertEquals(HttpStatusCode.OK, response.status)
     }
@@ -178,7 +191,7 @@ class SessionCookieTest {
     fun publicRoutesAnswerABrowserWhoseSessionIsGone() = withApp {
         // After a server restart the browser still sends the id of a session that no longer exists.
         val response = get("/api/articles") {
-            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.Cookie, "realworld_session=0123456789abcdef0123456789abcdef")
         }
 
@@ -190,7 +203,7 @@ class SessionCookieTest {
         val cookie = assertNotNull(register(newTestUser(), browser = true).sessionCookie())
 
         val response = get("/api/articles/feed") {
-            header(SESSION_COOKIE_HEADER, "1")
+            header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
         }
 
@@ -202,7 +215,7 @@ class SessionCookieTest {
         val response = options("/api/users/login") {
             header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.AccessControlRequestMethod, "POST")
-            header(HttpHeaders.AccessControlRequestHeaders, "content-type, x-session-cookie")
+            header(HttpHeaders.AccessControlRequestHeaders, "content-type")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
@@ -215,7 +228,7 @@ class SessionCookieTest {
         val response = options("/api/users/login") {
             header(HttpHeaders.Origin, "https://evil.example")
             header(HttpHeaders.AccessControlRequestMethod, "POST")
-            header(HttpHeaders.AccessControlRequestHeaders, "content-type, x-session-cookie")
+            header(HttpHeaders.AccessControlRequestHeaders, "content-type")
         }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
@@ -228,7 +241,6 @@ class SessionCookieTest {
 
         val response = get("/api/user") {
             header(HttpHeaders.Origin, "https://evil.example")
-            header(SESSION_COOKIE_HEADER, "1")
             header(HttpHeaders.Cookie, "${cookie!!.name}=${cookie.value}")
         }
 

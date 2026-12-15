@@ -13,11 +13,11 @@ import io.ktor.server.auth.authenticateWithAnyOf
 import io.ktor.server.auth.orAnonymous
 import io.ktor.server.auth.session
 import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.request.httpMethod
 import io.ktor.server.routing.Route
 import io.ktor.server.sessions.SessionStorageMemory
 import io.ktor.server.sessions.maxAge
 import kotlinx.serialization.Serializable
-import org.jetbrains.realworld.user.SESSION_COOKIE_HEADER
 import org.jetbrains.realworld.user.UserService
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -33,9 +33,14 @@ typealias SessionAuth = SessionAuthenticationScheme<UserSession, UserJWT>
 /** The two ways to authenticate: a session cookie for the browser, a JWT for every other client. */
 class Auth(val jwt: JwtAuth, val session: SessionAuth)
 
-/** Whether the client asked for a cookie session, see [SESSION_COOKIE_HEADER]. */
-val ApplicationCall.wantsSessionCookie: Boolean
-    get() = request.headers[SESSION_COOKIE_HEADER] != null
+/**
+ * Whether the request comes from the web app. A browser sets the `Origin` header itself on every request to
+ * another origin and on every request that changes something; a page cannot set or change it.
+ */
+fun ApplicationCall.isFromWebApp(web: WebConfig): Boolean =
+    request.headers[HttpHeaders.Origin] in web.allowedOrigins
+
+private val readOnlyMethods = setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.Options)
 
 /**
  * Sessions live in memory: they end when the server restarts, and a second server instance would not know them.
@@ -51,9 +56,10 @@ fun sessionAuth(web: WebConfig, lifetime: Duration, users: UserService): Session
         }
         validate { session ->
             when {
-                // Another site can make the browser send the cookie, but it cannot add this header
-                // without passing the CORS check. So the cookie alone never authenticates.
-                !call.wantsSessionCookie -> null
+                // A request that changes something must come from the web app, so that another site cannot
+                // use the cookie in a forged request. Reads have no effect, and CORS keeps other sites
+                // from seeing the answer.
+                call.request.httpMethod !in readOnlyMethods && !call.isFromWebApp(web) -> null
                 session.expiresAt <= Clock.System.now() -> null
                 else -> users.getUserOrNull(session.userId)?.let { UserJWT(session.userId, it.copy(token = null)) }
             }
@@ -87,7 +93,6 @@ fun Application.configureCors(web: WebConfig) {
         allowCredentials = true
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
-        allowHeader(SESSION_COOKIE_HEADER)
         allowMethod(HttpMethod.Put)
         allowMethod(HttpMethod.Delete)
     }

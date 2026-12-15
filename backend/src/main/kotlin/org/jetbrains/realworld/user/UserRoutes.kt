@@ -14,28 +14,35 @@ import io.ktor.server.routing.RoutingContext
 import org.jetbrains.realworld.config.Auth
 import org.jetbrains.realworld.config.authenticated
 import org.jetbrains.realworld.config.newSession
-import org.jetbrains.realworld.config.wantsSessionCookie
+import org.jetbrains.realworld.config.WebConfig
+import org.jetbrains.realworld.config.isFromWebApp
 import org.jetbrains.realworld.error.GenericErrorModel
 import kotlin.time.Duration
 
 /**
- * Signs [user] in. A browser client gets a server-side session and an `HttpOnly` cookie with its id, and no token
+ * Signs [user] in. The web app gets a server-side session and an `HttpOnly` cookie with its id, and no token
  * that a script could read; every other client gets the token in the body.
  */
-private fun RoutingContext.signedIn(userId: Long, user: User, auth: Auth, sessionLifetime: Duration): User {
-    if (!call.wantsSessionCookie) return user
+private fun RoutingContext.signedIn(
+    userId: Long,
+    user: User,
+    auth: Auth,
+    web: WebConfig,
+    sessionLifetime: Duration,
+): User {
+    if (!call.isFromWebApp(web)) return user
     auth.session.setSession(newSession(userId, sessionLifetime))
     return user.copy(token = null)
 }
 
-fun Route.userRoutes(userService: UserService, auth: Auth, sessionLifetime: Duration) {
+fun Route.userRoutes(userService: UserService, auth: Auth, web: WebConfig, sessionLifetime: Duration) {
     post<UsersResource> {
         val request = call.receive<NewUserRequest>()
 
         when (val result = userService.registerUser(request.user)) {
             is UserService.RegistrationResult.Success -> call.respond(
                 HttpStatusCode.Created,
-                UserResponse(signedIn(result.userId, result.user, auth, sessionLifetime)),
+                UserResponse(signedIn(result.userId, result.user, auth, web, sessionLifetime)),
             )
             is UserService.RegistrationResult.Conflict -> call.respond(
                 HttpStatusCode.UnprocessableEntity,
@@ -52,7 +59,7 @@ fun Route.userRoutes(userService: UserService, auth: Auth, sessionLifetime: Dura
         when (result) {
             is UserService.LoginResult.Success -> call.respond(
                 HttpStatusCode.OK,
-                UserResponse(signedIn(result.userId, result.user, auth, sessionLifetime)),
+                UserResponse(signedIn(result.userId, result.user, auth, web, sessionLifetime)),
             )
             is UserService.LoginResult.UserNotFound,
             is UserService.LoginResult.InvalidCredentials -> call.respond(
@@ -81,7 +88,7 @@ fun Route.userRoutes(userService: UserService, auth: Auth, sessionLifetime: Dura
             when (val result = userService.updateUser(principal.userId, request.user)) {
                 is UserService.UpdateResult.Success -> call.respond(
                     HttpStatusCode.OK,
-                    UserResponse(if (call.wantsSessionCookie) result.user.copy(token = null) else result.user),
+                    UserResponse(if (call.isFromWebApp(web)) result.user.copy(token = null) else result.user),
                 )
                 UserService.UpdateResult.NotFound -> call.respond(
                     HttpStatusCode.NotFound,
