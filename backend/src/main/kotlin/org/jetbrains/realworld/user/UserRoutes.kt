@@ -14,6 +14,7 @@ import io.ktor.server.routing.RoutingContext
 import org.jetbrains.realworld.config.Auth
 import org.jetbrains.realworld.config.authenticated
 import org.jetbrains.realworld.config.newSession
+import org.jetbrains.realworld.config.UserSession
 import org.jetbrains.realworld.config.WebConfig
 import org.jetbrains.realworld.config.isFromWebApp
 import org.jetbrains.realworld.error.GenericErrorModel
@@ -88,7 +89,7 @@ fun Route.userRoutes(userService: UserService, auth: Auth, web: WebConfig, sessi
             when (val result = userService.updateUser(principal.userId, request.user)) {
                 is UserService.UpdateResult.Success -> call.respond(
                     HttpStatusCode.OK,
-                    UserResponse(if (call.isFromWebApp(web)) result.user.copy(token = null) else result.user),
+                    UserResponse(if (principal is UserSession) result.user.copy(token = null) else result.user),
                 )
                 UserService.UpdateResult.NotFound -> call.respond(
                     HttpStatusCode.NotFound,

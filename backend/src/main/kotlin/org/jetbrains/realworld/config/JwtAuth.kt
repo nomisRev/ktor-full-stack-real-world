@@ -25,16 +25,25 @@ data class JwtConfig(
     val expiration: Duration,
 )
 
-/** Who makes the request: a signed-in user, or [Anonymous] on routes that anyone may call. */
-sealed interface Viewer {
+/** Who makes the request: an [AuthenticatedUser], or [Anonymous] on routes that anyone may call. */
+sealed interface Visitor {
     val userIdOrNull: Long?
 }
 
-data class UserJWT(val userId: Long, val user: User) : Viewer {
+/** A signed-in user. The subtype says how the request was authenticated. */
+sealed interface AuthenticatedUser : Visitor {
+    val userId: Long
+    val user: User
     override val userIdOrNull: Long get() = userId
 }
 
-data object Anonymous : Viewer {
+/** Authenticated by the token in the `Authorization` header. */
+data class UserJWT(override val userId: Long, override val user: User) : AuthenticatedUser
+
+/** Authenticated by the session cookie of the web app. [user] carries no token: a script must not get one. */
+data class UserSession(override val userId: Long, override val user: User) : AuthenticatedUser
+
+data object Anonymous : Visitor {
     override val userIdOrNull: Long? get() = null
 }
 

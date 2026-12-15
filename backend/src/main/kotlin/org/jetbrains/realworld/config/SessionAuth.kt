@@ -25,10 +25,10 @@ import kotlin.time.Instant
 
 /** What the server keeps for a signed-in browser. The cookie holds only the id of this session. */
 @Serializable
-data class UserSession(val userId: Long, val expiresAt: Instant)
+data class StoredSession(val userId: Long, val expiresAt: Instant)
 
 /** Typed session scheme of the web app: the browser holds a session id in an `HttpOnly` cookie. */
-typealias SessionAuth = SessionAuthenticationScheme<UserSession, UserJWT>
+typealias SessionAuth = SessionAuthenticationScheme<StoredSession, UserSession>
 
 /** The two ways to authenticate: a session cookie for the browser, a JWT for every other client. */
 class Auth(val jwt: JwtAuth, val session: SessionAuth)
@@ -46,7 +46,7 @@ private val readOnlyMethods = setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.
  * Sessions live in memory: they end when the server restarts, and a second server instance would not know them.
  */
 fun sessionAuth(web: WebConfig, lifetime: Duration, users: UserService): SessionAuth =
-    session<UserSession, UserJWT>("realworld_session") {
+    session<StoredSession, UserSession>("realworld_session") {
         transport = SessionTransportType.CookieId(SessionStorageMemory()) {
             cookie.path = "/api"
             cookie.httpOnly = true
@@ -61,23 +61,23 @@ fun sessionAuth(web: WebConfig, lifetime: Duration, users: UserService): Session
                 // from seeing the answer.
                 call.request.httpMethod !in readOnlyMethods && !call.isFromWebApp(web) -> null
                 session.expiresAt <= Clock.System.now() -> null
-                else -> users.getUserOrNull(session.userId)?.let { UserJWT(session.userId, it.copy(token = null)) }
+                else -> users.getUserOrNull(session.userId)?.let { UserSession(session.userId, it.copy(token = null)) }
             }
         }
     }
 
-fun newSession(userId: Long, lifetime: Duration): UserSession = UserSession(userId, Clock.System.now() + lifetime)
+fun newSession(userId: Long, lifetime: Duration): StoredSession = StoredSession(userId, Clock.System.now() + lifetime)
 
-/** Routes for a signed-in user: `call.principal` is the [UserJWT] of the session or of the token. */
-fun Route.authenticated(auth: Auth, build: context(PrincipalContext<UserJWT>) Route.() -> Unit) {
-    authenticateWithAnyOf<UserJWT>(auth.session, auth.jwt, onUnauthorized = unauthorized, build = build)
+/** Routes for a signed-in user: `call.principal` is a [UserSession] or a [UserJWT]. */
+fun Route.authenticated(auth: Auth, build: context(PrincipalContext<AuthenticatedUser>) Route.() -> Unit) {
+    authenticateWithAnyOf<AuthenticatedUser>(auth.session, auth.jwt, onUnauthorized = unauthorized, build = build)
 }
 
 /** Routes that anyone may call: `call.principal` is [Anonymous] when the request carries no credentials. */
-fun Route.optionallyAuthenticated(auth: Auth, build: context(PrincipalContext<Viewer>) Route.() -> Unit) {
-    authenticateWithAnyOf<Viewer>(
+fun Route.optionallyAuthenticated(auth: Auth, build: context(PrincipalContext<Visitor>) Route.() -> Unit) {
+    authenticateWithAnyOf<Visitor>(
         auth.session,
-        auth.jwt.orAnonymous<Viewer, _, _> { Anonymous },
+        auth.jwt.orAnonymous<Visitor, _, _> { Anonymous },
         onUnauthorized = unauthorized,
         build = build,
     )
