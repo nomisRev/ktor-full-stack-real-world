@@ -2,6 +2,16 @@ package org.jetbrains.auth
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.resources.get
+import io.ktor.client.plugins.resources.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import org.jetbrains.realworld.user.NewUser
+import org.jetbrains.realworld.user.NewUserRequest
+import org.jetbrains.realworld.user.UserLogin
+import org.jetbrains.realworld.user.UserLoginRequest
+import org.jetbrains.realworld.user.UsersResource
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -56,6 +66,18 @@ class TokenAuthRepository(
         }
         _isAuthenticated.value = authenticated
     }
+
+    override suspend fun login(credentials: UserLogin): HttpResponse =
+        client.post(UsersResource.Login(UsersResource())) {
+            contentType(ContentType.Application.Json)
+            setBody(UserLoginRequest(credentials))
+        }
+
+    override suspend fun register(newUser: NewUser): HttpResponse =
+        client.post(UsersResource()) {
+            contentType(ContentType.Application.Json)
+            setBody(NewUserRequest(newUser))
+        }
 
     override suspend fun signIn(user: User) {
         saveToken(requireNotNull(user.token) { "The backend did not return a token" })

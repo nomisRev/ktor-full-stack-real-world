@@ -2,7 +2,17 @@ package org.jetbrains.auth
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.resources.get
+import io.ktor.client.plugins.resources.delete
 import io.ktor.client.plugins.resources.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import org.jetbrains.realworld.user.NewUser
+import org.jetbrains.realworld.user.NewUserRequest
+import org.jetbrains.realworld.user.UserLogin
+import org.jetbrains.realworld.user.UserLoginRequest
+import org.jetbrains.realworld.user.SessionResource
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -11,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.jetbrains.realworld.user.User
 import org.jetbrains.realworld.user.UserResource
-import org.jetbrains.realworld.user.UsersResource
 
 /**
  * The session of the app in a browser. The backend keeps the session and sets an `HttpOnly` cookie that
@@ -38,6 +47,18 @@ class CookieAuthRepository(private val client: HttpClient) : AuthRepository {
         }
     }
 
+    override suspend fun login(credentials: UserLogin): HttpResponse =
+        client.post(SessionResource()) {
+            contentType(ContentType.Application.Json)
+            setBody(UserLoginRequest(credentials))
+        }
+
+    override suspend fun register(newUser: NewUser): HttpResponse =
+        client.post(SessionResource.Register()) {
+            contentType(ContentType.Application.Json)
+            setBody(NewUserRequest(newUser))
+        }
+
     /** The backend has already set the cookie. */
     override suspend fun signIn(user: User) {
         _isAuthenticated.value = true
@@ -45,7 +66,7 @@ class CookieAuthRepository(private val client: HttpClient) : AuthRepository {
 
     /** Ends the session on the backend, which also expires the cookie. */
     override suspend fun signOut() {
-        val response = client.post(UsersResource.Logout(UsersResource()))
+        val response = client.delete(SessionResource())
         check(response.status.isSuccess()) { "Signing out failed: ${response.status}" }
         _isAuthenticated.value = false
     }

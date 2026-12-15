@@ -16,6 +16,7 @@ import io.ktor.server.resources.*
 import io.ktor.server.routing.*
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import org.jetbrains.realworld.user.sessionRoutes
 import org.jetbrains.realworld.user.userRoutes
 import org.jetbrains.realworld.profile.profileRoutes
 import org.jetbrains.realworld.article.articleRoutes
@@ -45,7 +46,8 @@ fun Application.module(config: Config) {
     install(deps.auth.session)
 
     routing {
-        userRoutes(deps.users, deps.auth, config.web, config.jwt.expiration)
+        userRoutes(deps.users, deps.auth)
+        sessionRoutes(deps.users, deps.auth, config.jwt.expiration)
         profileRoutes(deps.profiles, deps.auth)
         articleRoutes(deps.articles, deps.auth)
         commentRoutes(deps.comments, deps.auth)

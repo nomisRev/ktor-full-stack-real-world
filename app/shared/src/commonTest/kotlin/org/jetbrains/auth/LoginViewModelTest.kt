@@ -37,7 +37,7 @@ class LoginViewModelTest : MainDispatcherTest() {
             handler(request)
         }
         authRepository = graph.authRepository as TokenAuthRepository
-        return LoginViewModel(graph.client, graph.authRepository)
+        return LoginViewModel(graph.authRepository)
     }
 
     private suspend fun LoginViewModel.awaitResult(): LoginUiState =

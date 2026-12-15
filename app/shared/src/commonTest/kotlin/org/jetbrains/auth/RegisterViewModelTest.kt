@@ -37,7 +37,7 @@ class RegisterViewModelTest : MainDispatcherTest() {
             handler(request)
         }
         authRepository = graph.authRepository as TokenAuthRepository
-        return RegisterViewModel(graph.client, graph.authRepository)
+        return RegisterViewModel(graph.authRepository)
     }
 
     private suspend fun RegisterViewModel.awaitResult(): RegisterUiState =

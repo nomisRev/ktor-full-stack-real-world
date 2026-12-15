@@ -2,12 +2,7 @@ package org.jetbrains.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.resources.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,14 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.realworld.error.GenericErrorModel
 import org.jetbrains.realworld.user.NewUser
-import org.jetbrains.realworld.user.NewUserRequest
 import org.jetbrains.realworld.user.UserResponse
-import org.jetbrains.realworld.user.UsersResource
 
-class RegisterViewModel(
-    private val client: HttpClient,
-    private val authRepository: AuthRepository,
-) : ViewModel() {
+class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel() {
     private val _uiState = MutableStateFlow<RegisterUiState>(RegisterUiState.Initial)
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
@@ -37,10 +27,7 @@ class RegisterViewModel(
 
         viewModelScope.launch {
             try {
-                val response = client.post(UsersResource()) {
-                    contentType(ContentType.Application.Json)
-                    setBody(NewUserRequest(NewUser(username, email, password)))
-                }
+                val response = authRepository.register(NewUser(username, email, password))
 
                 if (response.status.isSuccess()) {
                     val userResponse = response.body<UserResponse>()

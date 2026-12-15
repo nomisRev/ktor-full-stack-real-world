@@ -189,9 +189,9 @@ The web app is served on `http://localhost:8081` and calls the backend on port 8
 
 #### Signing in on the web
 
-In a browser the app holds no token. When a login or registration comes from the web app, which the backend recognises by the `Origin` header the browser sets, the backend keeps a session on the server with Ktor's typed session authentication. The browser only gets the id of that session, in an `HttpOnly`, `SameSite=Strict` cookie that scripts cannot read, and no token in the response body. Signing out calls `POST /api/users/logout`, which ends the session on the server and expires the cookie.
+In a browser the app holds no token. The web app signs in through three routes that the backend adds to the Conduit API: `POST /api/session` (log in), `POST /api/session/register` and `DELETE /api/session` (log out). They keep a session on the server with Ktor's typed session authentication. The browser only gets the id of that session, in an `HttpOnly`, `SameSite=Strict` cookie that scripts cannot read, and no token in the response body. The Conduit routes `POST /api/users` and `POST /api/users/login` are unchanged and answer with a token.
 
-- A request that changes something is only authenticated by the cookie when its `Origin` is one of `web.allowedOrigins`. A page cannot set that header, so another site cannot use the cookie in a forged request.
+- A request that changes something is only authenticated by the cookie when its `Origin` header is one of `web.allowedOrigins`. A page cannot set that header, so another site cannot use the cookie in a forged request.
 - Sessions are kept in memory (`SessionStorageMemory`). Restarting the backend signs every browser out, and a second backend instance would not know the sessions of the first. Replace the storage in `SessionAuth.kt` before running more than one instance.
 - A session lasts as long as a token (`jwt.expiration`).
 - `web.allowedOrigins` in `backend/src/main/resources/application.yaml` lists the origins that may call the API from a browser. Add the origin of a deployed web app there.

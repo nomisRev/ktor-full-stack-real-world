@@ -1,8 +1,11 @@
 package org.jetbrains.auth
 
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HeadersBuilder
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.realworld.user.NewUser
 import org.jetbrains.realworld.user.User
+import org.jetbrains.realworld.user.UserLogin
 
 /**
  * The session of the app: whether the user is signed in, and how requests prove it to the backend.
@@ -21,7 +24,13 @@ interface AuthRepository {
      */
     suspend fun restoreSession()
 
-    /** Signs the user in with the [user] that a login or registration returned. */
+    /** Asks the backend to sign in with [credentials]. On success, pass the user it answers with to [signIn]. */
+    suspend fun login(credentials: UserLogin): HttpResponse
+
+    /** Asks the backend to register [newUser]. On success, pass the user it answers with to [signIn]. */
+    suspend fun register(newUser: NewUser): HttpResponse
+
+    /** Signs the user in with the [user] that [login] or [register] returned. */
     suspend fun signIn(user: User)
 
     /** Signs the user out. Throws when the session could not be ended; the user is then still signed in. */

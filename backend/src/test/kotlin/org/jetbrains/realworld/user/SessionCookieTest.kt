@@ -2,6 +2,7 @@ package org.jetbrains.realworld.user
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.options
@@ -27,14 +28,14 @@ private const val WEB_ORIGIN = "http://localhost:8081"
 class SessionCookieTest {
 
     private suspend fun HttpClient.register(user: NewUser, browser: Boolean): HttpResponse =
-        post("/api/users") {
+        post(if (browser) "/api/session/register" else "/api/users") {
             contentType(ContentType.Application.Json)
             if (browser) header(HttpHeaders.Origin, WEB_ORIGIN)
             setBody(NewUserRequest(user))
         }
 
     private suspend fun HttpClient.login(user: NewUser, browser: Boolean): HttpResponse =
-        post("/api/users/login") {
+        post(if (browser) "/api/session" else "/api/users/login") {
             contentType(ContentType.Application.Json)
             if (browser) header(HttpHeaders.Origin, WEB_ORIGIN)
             setBody(UserLoginRequest(UserLogin(user.email, user.password)))
@@ -125,6 +126,33 @@ class SessionCookieTest {
     }
 
     @Test
+    fun theConduitLoginAnswersABrowserWithATokenAndNoCookie() = withApp {
+        // The Conduit routes behave the same for every caller; only /api/session starts a session.
+        val user = newTestUser()
+        assertEquals(HttpStatusCode.Created, register(user, browser = false).status)
+
+        val response = post("/api/users/login") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Origin, WEB_ORIGIN)
+            setBody(UserLoginRequest(UserLogin(user.email, user.password)))
+        }
+
+        assertNotNull(response.body<UserResponse>().user.token)
+        assertNull(response.sessionCookie())
+    }
+
+    @Test
+    fun aWrongPasswordStartsNoSession() = withApp {
+        val user = newTestUser()
+        assertEquals(HttpStatusCode.Created, register(user, browser = false).status)
+
+        val response = login(user.copy(password = "wrong-password"), browser = true)
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertNull(response.sessionCookie())
+    }
+
+    @Test
     fun theCookieHoldsASessionIdAndNotTheToken() = withApp {
         val user = newTestUser()
         val token = assertNotNull(register(user, browser = false).body<UserResponse>().user.token)
@@ -141,7 +169,7 @@ class SessionCookieTest {
         val cookie = assertNotNull(register(newTestUser(), browser = true).sessionCookie())
         assertEquals(HttpStatusCode.OK, currentUser(cookie, browser = true).status)
 
-        val response = post("/api/users/logout") {
+        val response = delete("/api/session") {
             header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.Cookie, "${cookie.name}=${cookie.value}")
         }
@@ -156,7 +184,7 @@ class SessionCookieTest {
 
     @Test
     fun logoutWithoutASessionSucceeds() = withApp {
-        val response = post("/api/users/logout") { header(HttpHeaders.Origin, WEB_ORIGIN) }
+        val response = delete("/api/session") { header(HttpHeaders.Origin, WEB_ORIGIN) }
 
         assertEquals(HttpStatusCode.NoContent, response.status)
     }
@@ -212,7 +240,7 @@ class SessionCookieTest {
 
     @Test
     fun theWebOriginPassesThePreflightWithCredentials() = withApp {
-        val response = options("/api/users/login") {
+        val response = options("/api/session") {
             header(HttpHeaders.Origin, WEB_ORIGIN)
             header(HttpHeaders.AccessControlRequestMethod, "POST")
             header(HttpHeaders.AccessControlRequestHeaders, "content-type")
@@ -225,7 +253,7 @@ class SessionCookieTest {
 
     @Test
     fun anotherOriginFailsThePreflight() = withApp {
-        val response = options("/api/users/login") {
+        val response = options("/api/session") {
             header(HttpHeaders.Origin, "https://evil.example")
             header(HttpHeaders.AccessControlRequestMethod, "POST")
             header(HttpHeaders.AccessControlRequestHeaders, "content-type")

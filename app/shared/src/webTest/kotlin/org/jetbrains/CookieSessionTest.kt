@@ -8,7 +8,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.auth.CookieAuthRepository
+import org.jetbrains.realworld.user.NewUser
 import org.jetbrains.realworld.user.User
+import org.jetbrains.realworld.user.UserLogin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -67,8 +69,8 @@ class CookieSessionTest {
         graph.signOut()
 
         val request = engine.requestHistory.single()
-        assertEquals(HttpMethod.Post, request.method)
-        assertEquals("/api/users/logout", request.url.encodedPath)
+        assertEquals(HttpMethod.Delete, request.method)
+        assertEquals("/api/session", request.url.encodedPath)
         assertFalse(graph.authRepository.isAuthenticated.value)
     }
 
@@ -80,5 +82,17 @@ class CookieSessionTest {
         assertFailsWith<IllegalStateException> { graph.signOut() }
 
         assertTrue(graph.authRepository.isAuthenticated.value)
+    }
+
+    @Test
+    fun loginAndRegistrationUseTheSessionEndpoints() = runTest {
+        val engine = MockEngine { respondOk() }
+        val graph = AppGraph(::CookieAuthRepository, engine = engine)
+
+        graph.authRepository.login(UserLogin("jake@jake.jake", "jakejake"))
+        graph.authRepository.register(NewUser("jake", "jake@jake.jake", "jakejake"))
+
+        assertEquals(listOf("/api/session", "/api/session/register"), engine.requestHistory.map { it.url.encodedPath })
+        assertTrue(engine.requestHistory.all { it.method == HttpMethod.Post })
     }
 }

@@ -37,7 +37,7 @@ class Auth(val jwt: JwtAuth, val session: SessionAuth)
  * Whether the request comes from the web app. A browser sets the `Origin` header itself on every request to
  * another origin and on every request that changes something; a page cannot set or change it.
  */
-fun ApplicationCall.isFromWebApp(web: WebConfig): Boolean =
+private fun ApplicationCall.isFromWebApp(web: WebConfig): Boolean =
     request.headers[HttpHeaders.Origin] in web.allowedOrigins
 
 private val readOnlyMethods = setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.Options)

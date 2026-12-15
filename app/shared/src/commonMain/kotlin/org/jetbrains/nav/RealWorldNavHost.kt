@@ -120,7 +120,7 @@ fun RealWorldNavHost(graph: AppGraph) {
         ) {
             // Each destination creates its view model, which lives as long as its back stack entry.
             composable<LoginContent> {
-                val loginViewModel = viewModel { LoginViewModel(client, authRepository) }
+                val loginViewModel = viewModel { LoginViewModel(authRepository) }
                 val uiState by loginViewModel.uiState.collectAsState()
                 LaunchedEffect(uiState) {
                     if (uiState is LoginUiState.Success) navigateHomeAfterAuth()
@@ -135,7 +135,7 @@ fun RealWorldNavHost(graph: AppGraph) {
             }
 
             composable<RegisterContent> {
-                val registerViewModel = viewModel { RegisterViewModel(client, authRepository) }
+                val registerViewModel = viewModel { RegisterViewModel(authRepository) }
                 val uiState by registerViewModel.uiState.collectAsState()
                 LaunchedEffect(uiState) {
                     if (uiState is RegisterUiState.Success) navigateHomeAfterAuth()
