@@ -29,7 +29,7 @@ androidx-test-junit = "1.2.1"
 androidx-material = "1.12.0"
 compose-multiplatform = "1.13.0"
 kotlinx-coroutines = "1.11.0"
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.1"
 uiToolingPreview = "1.13.0"
 
 [libraries]
